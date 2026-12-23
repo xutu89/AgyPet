@@ -18,8 +18,13 @@ public struct PetFloatingView: View {
     }
 
     private var floatOffsetY: CGFloat {
-        let amp: CGFloat = viewModel.displayMood.isWaitingAuth ? 4.5 : 2.2
+        let amp: CGFloat = viewModel.displayMood.isWaitingAuth ? 5.5 : 3.8
         return CGFloat(sin(viewModel.floatPhase)) * amp + viewModel.hopOffset
+    }
+
+    private var tiltAngle: Angle {
+        let deg = sin(viewModel.floatPhase * 0.6) * (viewModel.displayMood.isWaitingAuth ? 2.2 : 1.5)
+        return .degrees(deg)
     }
 
     public var body: some View {
@@ -39,12 +44,13 @@ public struct PetFloatingView: View {
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
                 } else {
-                    Text("🐱")
+                    Text("🤖")
                         .font(.system(size: 88 * scale))
                 }
             }
             .frame(width: 210 * scale, height: 248 * scale)
             .shadow(color: Color.black.opacity(0.28), radius: 10 * scale, x: 0, y: 6 * scale)
+            .rotationEffect(tiltAngle)
             .offset(y: floatOffsetY)
         }
         .padding(.horizontal, 12 * scale)
@@ -76,7 +82,7 @@ public struct PetFloatingView: View {
 
         case .idle:
             if viewModel.isHovering {
-                subtleDarkPill(text: "🐾 反重力空闲中 · 右键设置", scale: scale)
+                subtleDarkPill(text: "🤖 反重力空闲中 · 右键设置", scale: scale)
             } else {
                 EmptyView()
             }

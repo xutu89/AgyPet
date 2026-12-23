@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewModel.$displayMood
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
-                self?.statusItem?.button?.title = self?.viewModel.menuBarTitle ?? "🐾"
+                self?.statusItem?.button?.title = self?.viewModel.menuBarTitle ?? "🤖"
             }
             .store(in: &cancellables)
     }
@@ -132,7 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .completed(let title):
             statusTitle = "✓ 刚完成: \(title)"
         case .idle:
-            statusTitle = "🐾 反重力空闲中"
+            statusTitle = "🤖 反重力空闲中"
         }
         let header = NSMenuItem(title: statusTitle, action: nil, keyEquivalent: "")
         header.isEnabled = false

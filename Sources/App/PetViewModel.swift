@@ -77,7 +77,9 @@ public final class PetViewModel: ObservableObject {
         performScan()
         pollTimer?.invalidate()
         pollTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            self?.performScan()
+            Task { @MainActor [weak self] in
+                self?.performScan()
+            }
         }
     }
 
@@ -196,13 +198,13 @@ public final class PetViewModel: ObservableObject {
     public var menuBarTitle: String {
         switch displayMood {
         case .waitingAuth:
-            return "🐾⏸"
+            return "🤖⏸"
         case .working:
-            return "🐾"
+            return "🤖"
         case .completed:
-            return "🐾✓"
+            return "🤖✓"
         case .idle:
-            return "🐾"
+            return "🤖"
         }
     }
 
