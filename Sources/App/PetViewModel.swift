@@ -6,6 +6,7 @@ import SwiftUI
 @MainActor
 public final class PetViewModel: ObservableObject {
     private let monitor = AntigravityMonitor()
+    private let weatherService = WeatherService()
     private let presets = PresetLibrary()
     private let defaults = UserDefaults.standard
     private let pollQueue = DispatchQueue(label: "com.agypet.monitor", qos: .utility)
@@ -44,6 +45,13 @@ public final class PetViewModel: ObservableObject {
             onScaleChanged?(petScale)
         }
     }
+    @Published public var skinSelectionRaw: String {
+        didSet {
+            defaults.set(skinSelectionRaw, forKey: "weatherSkinMode")
+        }
+    }
+    @Published public var activeWeatherSkin: WeatherSkin = .cloudy
+    @Published public var latestWeather: WeatherSnapshot? = nil
     @Published public var isHovering: Bool = false
     @Published public var hopOffset: CGFloat = 0
     @Published public var floatPhase: Double = 0
@@ -53,7 +61,24 @@ public final class PetViewModel: ObservableObject {
 
     public var idleImage: NSImage?
     public var alertImage: NSImage?
+    private var skinRenderer: WeatherSkinRenderer?
     public var onScaleChanged: ((Double) -> Void)?
+
+    public var currentIdleSprite: NSImage? {
+        skinRenderer?.pairs[activeWeatherSkin]?.idle ?? idleImage
+    }
+
+    public var currentWaveSprite: NSImage? {
+        skinRenderer?.pairs[activeWeatherSkin]?.wave ?? idleImage
+    }
+
+    public var urgentAlertSprite: NSImage? {
+        skinRenderer?.urgentAlert ?? alertImage ?? idleImage
+    }
+
+    public var completedWaveSprite: NSImage? {
+        skinRenderer?.completedWave ?? currentWaveSprite
+    }
 
     private var liveMood: PetMood = .idle
     private var previousWaitingIds: Set<String> = []
@@ -63,6 +88,7 @@ public final class PetViewModel: ObservableObject {
     private var completedMoodOverride: PetMood?
     private var pollTimer: Timer?
     private var animTimer: Timer?
+    private var weatherTimer: Timer?
     private var demoWorkItem: DispatchWorkItem?
     private var completedWorkItem: DispatchWorkItem?
     private var chatWorkItem: DispatchWorkItem?
@@ -82,12 +108,21 @@ public final class PetViewModel: ObservableObject {
         self.proactiveFrequency = ProactiveFrequency(rawValue: freqRaw) ?? .lively
         let savedScale = defaults.double(forKey: "petScale_v2")
         self.petScale = savedScale > 0.5 ? savedScale : 1.0
+        let savedSkinMode = defaults.string(forKey: "weatherSkinMode") ?? "auto"
+        self.skinSelectionRaw = savedSkinMode
+        if case .fixed(let lockedSkin) = SkinSelectionMode(rawValue: savedSkinMode) {
+            self.activeWeatherSkin = lockedSkin
+        }
 
         self.idleImage = Self.loadBundledImage(named: "pet_idle")
         self.alertImage = Self.loadBundledImage(named: "pet_alert")
+        if let idle = self.idleImage, let alert = self.alertImage {
+            self.skinRenderer = WeatherSkinRenderer(idleBase: idle, alertBase: alert)
+        }
 
         startMonitoring()
         startAnimationTimer()
+        startWeatherMonitoring()
 
         // Lively entrance flip + warm time-aware greeting immediately on launch
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
@@ -107,6 +142,65 @@ public final class PetViewModel: ObservableObject {
         }
         let devPath = FileManager.default.currentDirectoryPath + "/Resources/\(name).png"
         return NSImage(contentsOfFile: devPath)
+    }
+
+    public func startWeatherMonitoring() {
+        weatherTimer?.invalidate()
+        if skinSelectionRaw == "auto" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                self?.refreshWeather(showFeedback: false)
+            }
+        }
+        let timer = Timer(timeInterval: 1800.0, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self = self, self.skinSelectionRaw == "auto" else { return }
+                self.refreshWeather(showFeedback: false)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        weatherTimer = timer
+    }
+
+    public func setSkinSelection(_ mode: SkinSelectionMode) {
+        skinSelectionRaw = mode.rawValue
+        switch mode {
+        case .auto:
+            refreshWeather(showFeedback: true)
+        case .fixed(let skin):
+            activeWeatherSkin = skin
+            triggerTrick(.spin360)
+            showChatBubble("\(skin.emoji) 已切换「\(skin.shortName)」皮肤（离线锁定）", duration: 4.5)
+        }
+    }
+
+    public func refreshWeather(showFeedback: Bool) {
+        let svc = weatherService
+        Task { [weak self] in
+            guard let snap = await svc.fetchLiveWeather() else {
+                await MainActor.run {
+                    if showFeedback {
+                        self?.showChatBubble("📡 暂时没拉到实时天气，稍后再试", duration: 3.8)
+                    }
+                }
+                return
+            }
+            await MainActor.run {
+                guard let self = self else { return }
+                let oldSkin = self.activeWeatherSkin
+                self.latestWeather = snap
+                if self.skinSelectionRaw == "auto" {
+                    self.activeWeatherSkin = snap.skin
+                    if showFeedback || oldSkin != snap.skin {
+                        let tempInt = Int(snap.temperatureC.rounded())
+                        self.triggerTrick(.spin360)
+                        self.showChatBubble("\(snap.skin.emoji) \(snap.city) \(tempInt)°C \(snap.conditionText) · 已换「\(snap.skin.shortName)」", duration: 5.0)
+                    }
+                } else if showFeedback {
+                    let tempInt = Int(snap.temperatureC.rounded())
+                    self.showChatBubble("📍 实况 \(snap.city) \(tempInt)°C \(snap.conditionText)（当前手动锁定皮肤）", duration: 4.8)
+                }
+            }
+        }
     }
 
     public func startMonitoring() {
@@ -368,7 +462,7 @@ public final class PetViewModel: ObservableObject {
                         if self.nextCareCountdown <= 0 {
                             let isWorking: Bool
                             if case .working = self.displayMood { isWorking = true } else { isWorking = false }
-                            let (trick, msg) = self.presets.nextProactiveAuto(isWorking: isWorking)
+                            let (trick, msg) = self.presets.nextProactiveAuto(isWorking: isWorking, weatherSkin: self.activeWeatherSkin)
                             self.triggerTrick(trick)
                             self.showChatBubble(msg, duration: 5.2)
                             self.nextCareCountdown = Double.random(in: self.proactiveFrequency.bubbleIntervalRange)
@@ -399,6 +493,7 @@ public final class PetViewModel: ObservableObject {
     public func shutdown() {
         pollTimer?.invalidate()
         animTimer?.invalidate()
+        weatherTimer?.invalidate()
         demoWorkItem?.cancel()
         completedWorkItem?.cancel()
         chatWorkItem?.cancel()

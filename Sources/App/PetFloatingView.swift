@@ -19,18 +19,18 @@ public struct PetFloatingView: View {
         self.viewModel = viewModel
     }
 
-    private var isAlertPose: Bool {
+    private var currentSpriteImage: NSImage? {
+        if case .waitingAuth = viewModel.displayMood {
+            return viewModel.urgentAlertSprite
+        }
+        if case .completed = viewModel.displayMood {
+            return viewModel.completedWaveSprite
+        }
         switch viewModel.activeTrick {
         case .happyWave, .sendLove, .happyDance, .cheerTripleHop:
-            return true
+            return viewModel.currentWaveSprite
         default:
-            break
-        }
-        switch viewModel.displayMood {
-        case .waitingAuth, .completed:
-            return true
-        case .working, .idle:
-            return false
+            return viewModel.currentIdleSprite
         }
     }
 
@@ -46,7 +46,13 @@ public struct PetFloatingView: View {
         case .completed:
             return Color(red: 0.16, green: 0.88, blue: 0.58)
         case .working, .idle:
-            return Color(red: 0.15, green: 0.82, blue: 0.98)
+            switch viewModel.activeWeatherSkin {
+            case .sunny: return Color(red: 1.0, green: 0.74, blue: 0.14)
+            case .cloudy: return Color(red: 0.15, green: 0.82, blue: 0.98)
+            case .rainy: return Color(red: 0.08, green: 0.64, blue: 1.0)
+            case .snowy: return Color(red: 0.18, green: 0.90, blue: 0.84)
+            case .stormy: return Color(red: 0.64, green: 0.46, blue: 1.0)
+            }
         }
     }
 
@@ -158,10 +164,14 @@ public struct PetFloatingView: View {
                 antiGravityHalo(scale: scale)
                     .offset(y: 56 * scale)
 
+                if !viewModel.displayMood.isWaitingAuth {
+                    weatherAuraOverlay(scale: scale)
+                }
+
                 particlesOverlay(scale: scale)
 
                 Group {
-                    if let img = (isAlertPose ? (viewModel.alertImage ?? viewModel.idleImage) : (viewModel.idleImage ?? viewModel.alertImage)) {
+                    if let img = currentSpriteImage {
                         Image(nsImage: img)
                             .resizable()
                             .interpolation(.high)
@@ -199,15 +209,75 @@ public struct PetFloatingView: View {
         let innerH = (5.0 + pulse * 1.0) * Double(scale)
         let accent = primaryAccent
 
+        let isRainy = (viewModel.activeWeatherSkin == .rainy && !viewModel.displayMood.isWaitingAuth)
         return Canvas { ctx, size in
             let cx = size.width / 2
             let cy = size.height / 2
             let outerRect = CGRect(x: cx - outerW / 2, y: cy - outerH / 2, width: outerW, height: outerH)
             let innerRect = CGRect(x: cx - innerW / 2, y: cy - innerH / 2, width: innerW, height: innerH)
             ctx.stroke(Path(ellipseIn: outerRect), with: .color(accent.opacity(0.28 + pulse * 0.22 + flare)), lineWidth: 1.3)
+            if isRainy {
+                let ripple = CGFloat((viewModel.floatPhase * 0.35).truncatingRemainder(dividingBy: 1.0))
+                let rw = (outerW + ripple * 28.0 * Double(scale))
+                let rh = (outerH + ripple * 5.0 * Double(scale))
+                let rRect = CGRect(x: cx - rw / 2, y: cy - rh / 2, width: rw, height: rh)
+                ctx.stroke(Path(ellipseIn: rRect), with: .color(accent.opacity(Double(1.0 - ripple) * 0.32)), lineWidth: 1.0)
+            }
             ctx.fill(Path(ellipseIn: innerRect), with: .color(accent.opacity(0.10 + pulse * 0.08 + flare * 0.3)))
         }
-        .frame(width: 100 * scale, height: 18 * scale)
+        .frame(width: 118 * scale, height: 22 * scale)
+        .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private func weatherAuraOverlay(scale: CGFloat) -> some View {
+        let phase = viewModel.floatPhase
+        let accent = primaryAccent
+        let skin = viewModel.activeWeatherSkin
+
+        Canvas { ctx, size in
+            let cx = size.width / 2
+            let cy = size.height / 2
+            switch skin {
+            case .sunny:
+                let pulse = 0.22 + 0.16 * sin(phase * 0.8)
+                var arc = Path()
+                arc.addArc(center: CGPoint(x: cx, y: cy - 10 * scale), radius: 56 * scale, startAngle: .degrees(215), endAngle: .degrees(325), clockwise: false)
+                ctx.stroke(arc, with: .color(accent.opacity(pulse)), style: StrokeStyle(lineWidth: 2.0 * scale, lineCap: .round))
+            case .cloudy:
+                break
+            case .rainy:
+                var shield = Path()
+                shield.addArc(center: CGPoint(x: cx, y: cy - 12 * scale), radius: 56 * scale, startAngle: .degrees(205), endAngle: .degrees(335), clockwise: false)
+                ctx.stroke(shield, with: .color(accent.opacity(0.46)), style: StrokeStyle(lineWidth: 2.0 * scale, lineCap: .round))
+                for idx in 0..<3 {
+                    let frac = (phase * 0.26 + Double(idx) * 0.33).truncatingRemainder(dividingBy: 1.0)
+                    let rx = cx + CGFloat(-42 + idx * 42) * scale - CGFloat(frac * 10) * scale
+                    let ry = cy - 64 * scale + CGFloat(frac * 98) * scale
+                    var drop = Path()
+                    drop.move(to: CGPoint(x: rx, y: ry))
+                    drop.addLine(to: CGPoint(x: rx - 2.5 * scale, y: ry + 9 * scale))
+                    ctx.stroke(drop, with: .color(accent.opacity(sin(frac * .pi) * 0.50)), style: StrokeStyle(lineWidth: 1.2 * scale, lineCap: .round))
+                }
+            case .snowy:
+                for idx in 0..<4 {
+                    let frac = (phase * 0.12 + Double(idx) * 0.25).truncatingRemainder(dividingBy: 1.0)
+                    let baseOff = CGFloat(-42 + idx * 28) * scale
+                    let sx = cx + baseOff + CGFloat(sin(phase * 0.6 + Double(idx) * 1.9)) * 7 * scale
+                    let sy = cy - 60 * scale + CGFloat(frac * 104) * scale
+                    let r = (1.6 + Double(idx % 2) * 0.6) * Double(scale)
+                    let dot = CGRect(x: sx - r, y: sy - r, width: r * 2, height: r * 2)
+                    ctx.fill(Path(ellipseIn: dot), with: .color(Color.white.opacity(sin(frac * .pi) * 0.72)))
+                }
+            case .stormy:
+                let spark = 0.5 + 0.5 * sin(phase * 2.8)
+                if spark > 0.35 {
+                    let sp = CGRect(x: cx - 28 * scale - 2.8 * scale, y: cy - 42 * scale - 2.8 * scale, width: 5.6 * scale, height: 5.6 * scale)
+                    ctx.fill(Path(ellipseIn: sp), with: .color(accent.opacity(spark * 0.85)))
+                }
+            }
+        }
+        .frame(width: 150 * scale, height: 150 * scale)
         .allowsHitTesting(false)
     }
 
@@ -362,7 +432,7 @@ public struct PetFloatingView: View {
         let topBg = Color(red: 0.10, green: 0.13, blue: 0.19).opacity(0.94)
         let botBg = Color(red: 0.07, green: 0.09, blue: 0.14).opacity(0.95)
         let grad = LinearGradient(colors: [topBg, botBg], startPoint: .top, endPoint: .bottom)
-        let border = Color(red: 0.30, green: 0.82, blue: 0.98).opacity(0.45)
+        let border = primaryAccent.opacity(0.48)
 
         return VStack(spacing: 0) {
             Text(text)

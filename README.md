@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Native%20Binary-556%20KB-0284C7?style=flat-square" alt="556 KB Native Binary">
   <img src="https://img.shields.io/badge/RAM-~31%20MB-0284C7?style=flat-square" alt="~31 MB RAM">
   <img src="https://img.shields.io/badge/Network-0%20Connections-059669?style=flat-square" alt="0 Network Connections">
-  <img src="https://img.shields.io/badge/SQLite%20Tests-8%2F8%20PASS-2563EB?style=flat-square" alt="8/8 SQLite Tests">
+  <img src="https://img.shields.io/badge/Tests-10%2F10%20PASS-2563EB?style=flat-square" alt="10/10 Tests">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-slate?style=flat-square" alt="MIT License"></a>
 </p>
 
@@ -35,14 +35,22 @@
 | **授权卡点检测** | 肉眼轮询 | 仅装饰 / 无感知 | **✅ 覆盖终端 `WAITING`、`Submit` 上传、`ask_question`** |
 | **假完成误报** | — | — | **✅ WAL 只读防丢帧 + 连续 5 秒空闲防抖** |
 | **体积 / 内存** | — | 150–300 MB / 300 MB+ | **✅ 原生 556 KB / 内存 ~31 MB（`.dmg` 2.1 MB）** |
-| **联网与隐私** | — | 常带统计或云资源 | **✅ 0 网络连接，100% 本地只读** |
-| **陪伴感** | 无 | 固定呆板循环 | **✅ 360°/720° 空翻 + 150 条程序员僚机台词** |
+| **联网与隐私** | — | 常带统计或云资源 | **✅ 核心监测 0 联网（手动锁肤零网络；自动天气 30 分钟查一次）** |
+| **陪伴感** | 无 | 固定呆板循环 | **✅ 5 款天气自适应皮肤 + 360°/720° 空翻 + 175 条僚机台词** |
 
 ### 三个硬核亮点
 
 - **不漏报任何隐蔽卡点**：不仅捕获标准 `status=9 (WAITING)` 终端命令拦截，还精准识别运行态（`status=2`）下的 `ask_question` 选项提问、Browser 子代理 `setInputFiles` 待点 `Submit` 上传确认及浏览器阻塞，并自动溯源显示父对话标题。
 - **零闪断、零假报完成**：针对 SQLite WAL 并发写设计的 `PRAGMA query_only = ON` 安全只读引擎 + 瞬态丢帧保护 + **连续 5 秒空闲防抖**，彻底告别长任务编译途中的假「已完成」弹窗。
-- **极轻原生 & 克制不油腻**：纯 Swift / SwiftUI 原生编译（零 Electron）；平时在桌角自动表演无重力空翻，内置 **150 条不重复老搭子台词**（不撒娇、不贩卖焦虑，随时可一键切到「静默值守」）。
+- **极轻原生 & 克制不油腻**：纯 Swift / SwiftUI 原生编译（零 Electron）；内置 **5 款天气自适应阳极氧化皮肤**（晴空香槟金 / 极地陶瓷白 / 雨雾冰川蓝 / 霜晶极光青 / 雷暴星河紫）与 **175 条不重复老搭子台词**（不撒娇、不油腻，随时可一键切到「静默值守」或离线锁定皮肤）。
+
+---
+
+## 🌤️ 天气自适应皮肤
+
+默认自动按本机所在城市实时天气换装（内置国内 IP 定位绕开海外代理误判，每 30 分钟静默刷新一次）；右键菜单 → **`🌤️ 天气皮肤`** 可随时一键预览或离线锁定任意一款（锁定时零网络请求）。
+
+<img src="docs/screenshots/weather_skins.png" alt="AgyPet 5 款天气自适应皮肤" width="100%">
 
 ---
 
@@ -89,7 +97,7 @@
 
 ```bash
 git clone https://github.com/xutu89/AgyPet.git && cd AgyPet
-bash scripts/build_release.sh   # 自动跑完 8 项 SQLite/WAL 回归测试并产出 .app + .dmg
+bash scripts/build_release.sh   # 自动跑完 10 项监测/天气回归测试并产出 .app + .dmg
 open "release/反重力桌宠.app"
 ```
 

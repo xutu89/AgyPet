@@ -238,8 +238,48 @@ public final class PresetLibrary {
         (.sendLove, "🫡 确认收到，看来你今天心情还不错")
     ]
 
+    // 7. Weather-aware wingman lines (25 lines, 5 per skin)
+    private static let weatherLines: [WeatherSkin: [(RobotTrick, String)]] = [
+        .sunny: [
+            (.happyWave, "☀️ 外面大晴天，中午吃完饭出去晒十分钟"),
+            (.patrolGlide, "🕶️ 晴空香槟金皮肤已上线，今天光感在线"),
+            (.cheerTripleHop, "☕ 天气这么通透，适合一口气推完硬骨头"),
+            (.backflip, "🌤️ 阳光正好，窗帘拉开点省得屏幕反光"),
+            (.sendLove, "⚡ 晴天效率 Buff 叠满，早收工出去透口气")
+        ],
+        .cloudy: [
+            (.happyWave, "☁️ 多云天气最适合写代码，光线柔不刺眼"),
+            (.patrolGlide, "🛸 极地陶瓷白巡航模式，今天节奏稳得住"),
+            (.peekAround, "👀 天色微阴，记得抬头看看远处松松眼睛"),
+            (.spin360, "☕ 不晒不雨的舒服天，适合整杯热手冲"),
+            (.sendLove, "🎯 安静的多云日，最适合沉下心啃架构")
+        ],
+        .rainy: [
+            (.patrolGlide, "🌧️ 外面在下雨，全息挡雨护盾已为你张开"),
+            (.happyWave, "☔ 出门别忘了带伞，雨天地面滑慢慢走"),
+            (.sendLove, "🍵 下雨天配热茶和白噪音，专注度直接拉满"),
+            (.peekAround, "💧 湿度高有点犯困，来口温水提提神"),
+            (.backflip, "🛡️ 雨雾冰川蓝涂装上线，稳稳帮你盯弹窗")
+        ],
+        .snowy: [
+            (.happyWave, "❄️ 外面够冷的，热水杯别离手，注意保暖"),
+            (.patrolGlide, "🧣 霜晶极光青已切换，防寒护甲全功率运行"),
+            (.sendLove, "☕ 低温天热量耗得快，晚饭吃点暖胃的"),
+            (.sleepyDoze, "🌨️ 天冷别熬夜硬顶，早点钻被窝最实在"),
+            (.cheerTripleHop, "⚡ 冰天雪地不影响出活，后台我替你守着")
+        ],
+        .stormy: [
+            (.patrolGlide, "⚡ 外面起风雷阵雨，关好窗户备好 UPS 稳妥"),
+            (.happyWave, "🌪️ 雷暴星河紫涂装已激活，气场和雷声齐平"),
+            (.peekAround, "📡 信号波动也没事，重要改动记得勤 commit"),
+            (.backflip, "🛡️ 狂风天适合窝在室内，把复杂难题各个击破"),
+            (.sendLove, "☕ 雷雨天别急躁，听着雨声稳扎稳打推进")
+        ]
+    ]
+
     // Non-repeating shuffled decks
     private var greetingDecks: [Int: [(RobotTrick, String)]] = [:]
+    private var weatherDecks: [WeatherSkin: [(RobotTrick, String)]] = [:]
     private var workingDeck: [(RobotTrick, String)] = []
     private var idleDeck: [(RobotTrick, String)] = []
     private var praiseDeck: [(RobotTrick, String)] = []
@@ -265,12 +305,19 @@ public final class PresetLibrary {
         return draw(from: &greetingDecks[bucket, default: []], source: source)
     }
 
-    public func nextProactiveAuto(isWorking: Bool, date: Date = Date()) -> (RobotTrick, String) {
+    public func nextProactiveAuto(isWorking: Bool, weatherSkin: WeatherSkin? = nil, date: Date = Date()) -> (RobotTrick, String) {
         autoCounter += 1
         let mod = autoCounter % 5
         switch mod {
         case 1:
             return draw(from: &praiseDeck, source: Self.praiseLines)
+        case 2:
+            if let skin = weatherSkin, let source = Self.weatherLines[skin] {
+                return draw(from: &weatherDecks[skin, default: []], source: source)
+            }
+            return isWorking
+                ? draw(from: &workingDeck, source: Self.workingLines)
+                : draw(from: &idleDeck, source: Self.idleLines)
         case 3:
             return draw(from: &careDeck, source: Self.careLines)
         case 4:

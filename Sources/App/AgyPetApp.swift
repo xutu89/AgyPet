@@ -176,6 +176,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         doneItem.target = self
         menu.addItem(doneItem)
 
+        let skinMenu = NSMenu()
+        let weatherHeaderTitle: String
+        if let w = viewModel.latestWeather {
+            weatherHeaderTitle = "📍 实况: \(w.summaryText)"
+        } else if viewModel.skinSelectionRaw == "auto" {
+            weatherHeaderTitle = "📍 实况: 自动获取中…"
+        } else {
+            weatherHeaderTitle = "📍 当前: 手动锁定皮肤（离线）"
+        }
+        let weatherHeader = NSMenuItem(title: weatherHeaderTitle, action: nil, keyEquivalent: "")
+        weatherHeader.isEnabled = false
+        skinMenu.addItem(weatherHeader)
+
+        let refreshWeatherItem = NSMenuItem(title: "🔄 立即刷新实时天气", action: #selector(refreshWeatherNow), keyEquivalent: "")
+        refreshWeatherItem.target = self
+        skinMenu.addItem(refreshWeatherItem)
+
+        skinMenu.addItem(NSMenuItem.separator())
+
+        let autoSkinItem = NSMenuItem(title: "🌍 自动跟随实时天气 (默认)", action: #selector(selectSkinMode(_:)), keyEquivalent: "")
+        autoSkinItem.representedObject = "auto"
+        autoSkinItem.state = viewModel.skinSelectionRaw == "auto" ? .on : .off
+        autoSkinItem.target = self
+        skinMenu.addItem(autoSkinItem)
+
+        skinMenu.addItem(NSMenuItem.separator())
+
+        for skin in WeatherSkin.allCases {
+            let si = NSMenuItem(title: skin.menuTitle, action: #selector(selectSkinMode(_:)), keyEquivalent: "")
+            si.representedObject = skin.rawValue
+            si.state = viewModel.skinSelectionRaw == skin.rawValue ? .on : .off
+            si.target = self
+            skinMenu.addItem(si)
+        }
+        let skinRoot = NSMenuItem(title: "🌤️ 天气皮肤", action: nil, keyEquivalent: "")
+        skinRoot.submenu = skinMenu
+        menu.addItem(skinRoot)
+
         let freqMenu = NSMenu()
         for freq in ProactiveFrequency.allCases {
             let fi = NSMenuItem(title: freq.label, action: #selector(changeFrequency(_:)), keyEquivalent: "")
@@ -224,6 +262,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func doGreet() {
         viewModel.greetUserNow()
+    }
+
+    @objc private func refreshWeatherNow() {
+        viewModel.refreshWeather(showFeedback: true)
+    }
+
+    @objc private func selectSkinMode(_ sender: NSMenuItem) {
+        if let raw = sender.representedObject as? String {
+            viewModel.setSkinSelection(SkinSelectionMode(rawValue: raw))
+        }
     }
 
     @objc private func changeFrequency(_ sender: NSMenuItem) {

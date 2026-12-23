@@ -196,5 +196,26 @@ do {
           "failedTicks=\(failedTicks) idleTicks=\(idleTicks)")
 }
 
+// Test 9: Weather WMO Code -> Skin Mapping
+do {
+    let sunny = WeatherSnapshot.mapSkin(wmoCode: 0, tempC: 24.0)
+    let cloudy = WeatherSnapshot.mapSkin(wmoCode: 3, tempC: 18.0)
+    let rainy = WeatherSnapshot.mapSkin(wmoCode: 61, tempC: 15.0)
+    let snowy = WeatherSnapshot.mapSkin(wmoCode: 73, tempC: -2.0)
+    let stormy = WeatherSnapshot.mapSkin(wmoCode: 95, tempC: 22.0)
+    check(sunny.skin == .sunny && cloudy.skin == .cloudy && rainy.skin == .rainy && snowy.skin == .snowy && stormy.skin == .stormy,
+          "9. WMO weather codes map accurately to all 5 skins",
+          "got \(sunny.skin), \(cloudy.skin), \(rainy.skin), \(snowy.skin), \(stormy.skin)")
+}
+
+// Test 10: Cold temperature (<=2C) forces snowy skin, strong wind (>=38km/h) forces stormy skin
+do {
+    let coldClear = WeatherSnapshot.mapSkin(wmoCode: 0, tempC: 1.5, windKmh: 8.0)
+    let windyCloudy = WeatherSnapshot.mapSkin(wmoCode: 2, tempC: 16.0, windKmh: 42.0)
+    check(coldClear.skin == .snowy && windyCloudy.skin == .stormy,
+          "10. Extreme cold (<=2°C) -> snowy and high wind (>=38km/h) -> stormy",
+          "got cold=\(coldClear.skin) windy=\(windyCloudy.skin)")
+}
+
 print("=== Summary: \(passed) passed, \(failed) failed ===")
 exit(failed == 0 ? 0 : 1)
