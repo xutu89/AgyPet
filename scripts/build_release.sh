@@ -96,6 +96,7 @@ mkdir -p "$DMG_STAGE"
 cp -R "$APP_BUNDLE" "$DMG_STAGE/"
 ln -s /Applications "$DMG_STAGE/Applications"
 hdiutil create -volname "反重力桌宠 AgyPet" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_PATH" >/dev/null
+rm -rf "$DMG_STAGE"
 
 echo "7) Audit:"
 file "$APP_BUNDLE/Contents/MacOS/AgyPet"
