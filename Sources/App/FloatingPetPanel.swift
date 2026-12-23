@@ -13,6 +13,15 @@ public final class PetDragHostingView<Content: View>: NSHostingView<Content> {
     private var didDrag = false
     private var trackingArea: NSTrackingArea?
 
+    public override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
+
+    public override func hitTest(_ point: NSPoint) -> NSView? {
+        let local = superview != nil ? convert(point, from: superview) : point
+        return bounds.contains(local) ? self : nil
+    }
+
     public override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let existing = trackingArea {
@@ -51,7 +60,7 @@ public final class PetDragHostingView<Content: View>: NSHostingView<Content> {
         let current = NSEvent.mouseLocation
         let dx = current.x - startMouse.x
         let dy = current.y - startMouse.y
-        if hypot(dx, dy) > 4 {
+        if hypot(dx, dy) > 6 {
             didDrag = true
             win.setFrameOrigin(NSPoint(x: startOrigin.x + dx, y: startOrigin.y + dy))
         }

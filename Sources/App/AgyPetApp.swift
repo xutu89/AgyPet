@@ -51,10 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hosting.onPositionSaved = { [weak self] origin in
             self?.saveOrigin(origin)
         }
-        hosting.onClick = { [weak self] localPoint in
+        hosting.onClick = { [weak self] _ in
             guard let self = self else { return }
-            let isBubbleArea = localPoint.y > (hosting.bounds.height - 68 * CGFloat(self.viewModel.petScale))
-            if self.viewModel.displayMood.isWaitingAuth || isBubbleArea {
+            if self.viewModel.displayMood.isWaitingAuth {
                 self.viewModel.openAntigravity()
             } else {
                 self.viewModel.triggerPlayfulTrick()
