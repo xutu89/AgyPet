@@ -37,7 +37,7 @@ public final class PetViewModel: ObservableObject {
     }
     @Published public var petScale: Double {
         didSet {
-            defaults.set(petScale, forKey: "petScale")
+            defaults.set(petScale, forKey: "petScale_v2")
             onScaleChanged?(petScale)
         }
     }
@@ -71,7 +71,7 @@ public final class PetViewModel: ObservableObject {
         self.soundEnabled = defaults.object(forKey: "soundEnabled") as? Bool ?? true
         self.showWorkingBubble = defaults.object(forKey: "showWorkingBubble_v2") as? Bool ?? true
         self.showCompletedBubble = defaults.object(forKey: "showCompletedBubble_v2") as? Bool ?? true
-        let savedScale = defaults.double(forKey: "petScale")
+        let savedScale = defaults.double(forKey: "petScale_v2")
         self.petScale = savedScale > 0.5 ? savedScale : 1.0
 
         self.idleImage = Self.loadBundledImage(named: "pet_idle")

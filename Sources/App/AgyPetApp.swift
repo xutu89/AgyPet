@@ -9,8 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var cancellables: Set<AnyCancellable> = []
 
-    private let posXKey = "petOriginX"
-    private let posYKey = "petOriginY"
+    private let posXKey = "petOriginX_v2"
+    private let posYKey = "petOriginY_v2"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         hosting.onClick = { [weak self] localPoint in
             guard let self = self else { return }
-            let isBubbleArea = localPoint.y > (hosting.bounds.height - 96 * CGFloat(self.viewModel.petScale))
+            let isBubbleArea = localPoint.y > (hosting.bounds.height - 68 * CGFloat(self.viewModel.petScale))
             if self.viewModel.displayMood.isWaitingAuth || isBubbleArea {
                 self.viewModel.openAntigravity()
             } else {
@@ -72,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func panelSize(scale: Double) -> NSSize {
-        NSSize(width: round(310 * scale), height: round(356 * scale))
+        NSSize(width: round(216 * scale), height: round(204 * scale))
     }
 
     private func resizePanel(scale: Double) {
@@ -97,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let clampedY = max(screenFrame.minY, min(screenFrame.maxY - size.height, y))
             return NSPoint(x: clampedX, y: clampedY)
         }
-        return NSPoint(x: screenFrame.maxX - size.width - 28, y: screenFrame.minY + 18)
+        return NSPoint(x: screenFrame.maxX - size.width - 20, y: screenFrame.minY + 16)
     }
 
     private func saveOrigin(_ origin: NSPoint) {
@@ -175,7 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Size submenu
         let sizeMenu = NSMenu()
-        for (label, val) in [("小号 (0.82x)", 0.82), ("标准 (1.0x)", 1.0), ("大号 (1.22x)", 1.22)] {
+        for (label, val) in [("迷你 (0.75x)", 0.75), ("标准 (1.0x)", 1.0), ("偏大 (1.3x)", 1.3)] {
             let si = NSMenuItem(title: label, action: #selector(changeSize(_:)), keyEquivalent: "")
             si.representedObject = val
             si.state = abs(viewModel.petScale - val) < 0.05 ? .on : .off
@@ -232,7 +232,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func resetPosition() {
         guard let p = panel else { return }
         let screenFrame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let origin = NSPoint(x: screenFrame.maxX - p.frame.width - 28, y: screenFrame.minY + 18)
+        let origin = NSPoint(x: screenFrame.maxX - p.frame.width - 20, y: screenFrame.minY + 16)
         p.setFrameOrigin(origin)
         saveOrigin(origin)
     }

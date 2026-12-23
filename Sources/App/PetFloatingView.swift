@@ -49,21 +49,21 @@ public struct PetFloatingView: View {
 
     private var hoverY: CGFloat {
         let phase = viewModel.floatPhase
-        let baseAmp: CGFloat = viewModel.displayMood.isWaitingAuth ? 8.0 : 6.5
-        let base = CGFloat(sin(phase)) * baseAmp + viewModel.hopOffset
+        let baseAmp: CGFloat = viewModel.displayMood.isWaitingAuth ? 4.5 : 3.5
+        let base = CGFloat(sin(phase)) * baseAmp + viewModel.hopOffset * 0.55
         if viewModel.activeTrick == .boostJump {
             let p = viewModel.trickProgress
-            return base - CGFloat(sin(p * .pi)) * 22.0
+            return base - CGFloat(sin(p * .pi)) * 12.0
         }
         return base
     }
 
     private var hoverX: CGFloat {
         let phase = viewModel.floatPhase
-        let base = CGFloat(sin(phase * 0.5)) * 5.0
+        let base = CGFloat(sin(phase * 0.5)) * 2.8
         if viewModel.activeTrick == .peekAround {
             let p = viewModel.trickProgress
-            return base + CGFloat(sin(p * 2.0 * .pi)) * 16.0
+            return base + CGFloat(sin(p * 2.0 * .pi)) * 9.0
         }
         return base
     }
@@ -83,7 +83,6 @@ public struct PetFloatingView: View {
     private var spinYDegrees: Double {
         if viewModel.activeTrick == .spin360 {
             let p = viewModel.trickProgress
-            // Smooth cubic ease-in-out 360° spin
             let eased = p < 0.5 ? 4 * p * p * p : 1 - pow(-2 * p + 2, 3) / 2
             return eased * 360.0
         }
@@ -107,23 +106,20 @@ public struct PetFloatingView: View {
     public var body: some View {
         let scale = CGFloat(viewModel.petScale)
         let (sx, sy) = squashXY
-        VStack(spacing: 4 * scale) {
-            // Top Smart Speech Bubble Area
+        VStack(spacing: 3 * scale) {
+            // Top Smart Speech Bubble Area (crisp & readable above compact robot)
             ZStack(alignment: .bottom) {
                 bubbleView(scale: scale)
             }
-            .frame(height: 74 * scale, alignment: .bottom)
+            .frame(height: 56 * scale, alignment: .bottom)
 
-            // Robot + Dynamic Anti-Gravity Halo + Orbiting Sparks Layer
+            // Compact 50%-scale Robot Stage
             ZStack {
-                // Ground pulsing thruster halo
                 antiGravityHalo(scale: scale)
-                    .offset(y: 106 * scale)
+                    .offset(y: 54 * scale)
 
-                // Orbiting cyber motes when working, or trick holos
                 particlesOverlay(scale: scale)
 
-                // Mag-Lev Mini Robot Sprite
                 Group {
                     if let img = (isAlertPose ? (viewModel.alertImage ?? viewModel.idleImage) : (viewModel.idleImage ?? viewModel.alertImage)) {
                         Image(nsImage: img)
@@ -132,31 +128,31 @@ public struct PetFloatingView: View {
                             .aspectRatio(contentMode: .fit)
                     } else {
                         Text("🤖")
-                            .font(.system(size: 88 * scale))
+                            .font(.system(size: 46 * scale))
                     }
                 }
-                .frame(width: 210 * scale, height: 242 * scale)
-                .shadow(color: primaryAccent.opacity(viewModel.displayMood.isWaitingAuth ? 0.35 : 0.22), radius: 10 * scale, x: 0, y: 6 * scale)
+                .frame(width: 104 * scale, height: 120 * scale)
+                .shadow(color: primaryAccent.opacity(viewModel.displayMood.isWaitingAuth ? 0.35 : 0.22), radius: 6 * scale, x: 0, y: 3 * scale)
                 .scaleEffect(x: sx, y: sy)
                 .rotation3DEffect(.degrees(spinYDegrees), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
                 .rotationEffect(tiltAngle)
                 .offset(x: hoverX * scale, y: hoverY * scale)
             }
-            .frame(width: 260 * scale, height: 256 * scale)
+            .frame(width: 136 * scale, height: 134 * scale)
         }
-        .padding(.horizontal, 12 * scale)
-        .padding(.bottom, 10 * scale)
-        .frame(width: 310 * scale, height: 356 * scale, alignment: .bottom)
+        .padding(.horizontal, 6 * scale)
+        .padding(.bottom, 6 * scale)
+        .frame(width: 216 * scale, height: 204 * scale, alignment: .bottom)
         .background(Color.clear)
     }
 
     private func antiGravityHalo(scale: CGFloat) -> some View {
         let pulse = 0.5 + 0.5 * sin(viewModel.floatPhase)
         let flare: Double = (viewModel.activeTrick == .boostJump || viewModel.activeTrick == .spin360) ? 0.42 : 0.0
-        let outerW = (104.0 + pulse * 18.0 + flare * 30.0) * Double(scale)
-        let outerH = (18.0 + pulse * 4.0) * Double(scale)
-        let innerW = (62.0 + pulse * 10.0) * Double(scale)
-        let innerH = (10.0 + pulse * 2.5) * Double(scale)
+        let outerW = (54.0 + pulse * 10.0 + flare * 14.0) * Double(scale)
+        let outerH = (9.5 + pulse * 2.2) * Double(scale)
+        let innerW = (32.0 + pulse * 5.0) * Double(scale)
+        let innerH = (5.5 + pulse * 1.3) * Double(scale)
         let accent = primaryAccent
 
         return Canvas { ctx, size in
@@ -164,10 +160,10 @@ public struct PetFloatingView: View {
             let cy = size.height / 2
             let outerRect = CGRect(x: cx - outerW / 2, y: cy - outerH / 2, width: outerW, height: outerH)
             let innerRect = CGRect(x: cx - innerW / 2, y: cy - innerH / 2, width: innerW, height: innerH)
-            ctx.stroke(Path(ellipseIn: outerRect), with: .color(accent.opacity(0.28 + pulse * 0.24 + flare)), lineWidth: 2.0)
-            ctx.fill(Path(ellipseIn: innerRect), with: .color(accent.opacity(0.14 + pulse * 0.16 + flare * 0.5)))
+            ctx.stroke(Path(ellipseIn: outerRect), with: .color(accent.opacity(0.30 + pulse * 0.24 + flare)), lineWidth: 1.5)
+            ctx.fill(Path(ellipseIn: innerRect), with: .color(accent.opacity(0.15 + pulse * 0.16 + flare * 0.5)))
         }
-        .frame(width: 180 * scale, height: 34 * scale)
+        .frame(width: 96 * scale, height: 18 * scale)
         .allowsHitTesting(false)
     }
 
@@ -177,74 +173,71 @@ public struct PetFloatingView: View {
         let accent = primaryAccent
 
         ZStack {
-            // Orbiting holographic cyan sparks when Antigravity is actively working
             if isWorking {
                 ForEach(0..<3, id: \.self) { idx in
                     let angle = phase * 0.95 + Double(idx) * (2.0 * .pi / 3.0)
-                    let ox = CGFloat(cos(angle)) * 88 * scale
-                    let oy = CGFloat(sin(angle)) * 28 * scale - 10 * scale
+                    let ox = CGFloat(cos(angle)) * 46 * scale
+                    let oy = CGFloat(sin(angle)) * 15 * scale - 6 * scale
                     let front = sin(angle) >= 0
                     Circle()
                         .fill(accent)
-                        .frame(width: (front ? 7.5 : 4.5) * scale, height: (front ? 7.5 : 4.5) * scale)
+                        .frame(width: (front ? 5.0 : 3.0) * scale, height: (front ? 5.0 : 3.0) * scale)
                         .opacity(front ? 0.92 : 0.42)
-                        .shadow(color: accent, radius: 4 * scale)
+                        .shadow(color: accent, radius: 2.5 * scale)
                         .offset(x: ox, y: oy)
                 }
             }
 
-            // Ambient gentle floating starlight dots when idle
             if case .idle = viewModel.displayMood {
                 ForEach(0..<2, id: \.self) { idx in
                     let a = phase * 0.45 + Double(idx) * .pi
-                    let ox = CGFloat(cos(a)) * 82 * scale
-                    let oy = CGFloat(sin(a * 1.4)) * 34 * scale - 32 * scale
+                    let ox = CGFloat(cos(a)) * 42 * scale
+                    let oy = CGFloat(sin(a * 1.4)) * 18 * scale - 16 * scale
                     Circle()
                         .fill(Color.white.opacity(0.55))
-                        .frame(width: 4 * scale, height: 4 * scale)
+                        .frame(width: 2.8 * scale, height: 2.8 * scale)
                         .offset(x: ox, y: oy)
                 }
             }
 
-            // Playful trick holographic overlays
             if viewModel.activeTrick == .spin360 || viewModel.activeTrick == .boostJump {
                 let p = viewModel.trickProgress
-                let r = CGFloat(54 + p * 46) * scale
+                let r = CGFloat(28 + p * 24) * scale
                 let op = sin(p * .pi)
                 ForEach(0..<4, id: \.self) { i in
                     let ang = Double(i) * (.pi / 2.0) + .pi / 4.0
                     Text("✦")
-                        .font(.system(size: 16 * scale, weight: .bold))
+                        .font(.system(size: 11 * scale, weight: .bold))
                         .foregroundColor(accent)
                         .opacity(op)
-                        .offset(x: CGFloat(cos(ang)) * r, y: CGFloat(sin(ang)) * r - 18 * scale)
+                        .offset(x: CGFloat(cos(ang)) * r, y: CGFloat(sin(ang)) * r - 10 * scale)
                 }
             } else if viewModel.activeTrick == .happyWave {
                 let p = viewModel.trickProgress
                 Text("♪")
-                    .font(.system(size: 20 * scale, weight: .bold))
+                    .font(.system(size: 13 * scale, weight: .bold))
                     .foregroundColor(accent)
                     .opacity(sin(p * .pi))
-                    .offset(x: 68 * scale, y: (-68 - p * 26) * scale)
+                    .offset(x: 36 * scale, y: (-36 - p * 14) * scale)
             } else if viewModel.activeTrick == .peekAround {
                 let p = viewModel.trickProgress
                 Text("?")
-                    .font(.system(size: 19 * scale, weight: .heavy))
+                    .font(.system(size: 13 * scale, weight: .heavy))
                     .foregroundColor(accent)
                     .opacity(sin(p * .pi))
-                    .offset(x: CGFloat(sin(p * 2.0 * .pi)) * 22 * scale + 56 * scale, y: -86 * scale)
+                    .offset(x: CGFloat(sin(p * 2.0 * .pi)) * 11 * scale + 30 * scale, y: -46 * scale)
             } else if viewModel.activeTrick == .sleepyDoze {
                 let p = viewModel.trickProgress
                 Text("Z")
-                    .font(.system(size: 17 * scale, weight: .bold))
+                    .font(.system(size: 12 * scale, weight: .bold))
                     .foregroundColor(Color.white.opacity(0.75))
                     .opacity(sin(p * .pi))
-                    .offset(x: 62 * scale, y: (-62 - p * 34) * scale)
+                    .offset(x: 34 * scale, y: (-34 - p * 18) * scale)
                 Text("z")
-                    .font(.system(size: 12 * scale, weight: .bold))
+                    .font(.system(size: 9 * scale, weight: .bold))
                     .foregroundColor(Color.white.opacity(0.55))
                     .opacity(sin(p * .pi))
-                    .offset(x: 46 * scale, y: (-44 - p * 26) * scale)
+                    .offset(x: 24 * scale, y: (-24 - p * 13) * scale)
             }
         }
         .allowsHitTesting(false)
@@ -258,12 +251,12 @@ public struct PetFloatingView: View {
             let isDemo = title.contains("点击气泡")
             let subline = isDemo
                 ? "\(title)"
-                : "来自「\(PetMood.truncate(title, maxChars: 12))」\(extra) · 点我处理"
+                : "「\(PetMood.truncate(title, maxChars: 10))」\(extra) · 点我"
             twoLineOrangeAlertCard(headline: headline, subline: subline, scale: scale)
 
         case .completed(let title):
             if viewModel.showCompletedBubble {
-                emeraldDonePill(text: "✓ 已完成: \(PetMood.truncate(title, maxChars: 14))", scale: scale)
+                emeraldDonePill(text: "✓ 已完成: \(PetMood.truncate(title, maxChars: 10))", scale: scale)
             } else {
                 EmptyView()
             }
@@ -271,8 +264,8 @@ public struct PetFloatingView: View {
         case .working(let title, let count):
             if viewModel.showWorkingBubble || viewModel.isHovering {
                 let label = count > 1
-                    ? "⚡ \(count) 个任务运行中 · \(PetMood.truncate(title, maxChars: 9))"
-                    : "⚡ 运行中: \(PetMood.truncate(title, maxChars: 12))"
+                    ? "⚡ \(count) 个运行中"
+                    : "⚡ \(PetMood.truncate(title, maxChars: 10))"
                 subtleDarkPill(text: label, scale: scale)
             } else {
                 EmptyView()
@@ -280,7 +273,7 @@ public struct PetFloatingView: View {
 
         case .idle:
             if viewModel.isHovering {
-                subtleDarkPill(text: "🤖 反重力空闲中 · 右键设置", scale: scale)
+                subtleDarkPill(text: "🤖 空闲中 · 右键设置", scale: scale)
             } else {
                 EmptyView()
             }
@@ -288,21 +281,21 @@ public struct PetFloatingView: View {
     }
 
     private func twoLineOrangeAlertCard(headline: String, subline: String, scale: CGFloat) -> some View {
-        let headSize: CGFloat = 13.0 * scale
-        let subSize: CGFloat = 10.5 * scale
-        let padH: CGFloat = 15.0 * scale
-        let padV: CGFloat = 9.0 * scale
-        let corner: CGFloat = 16.0 * scale
-        let shadowR: CGFloat = 10.0 * scale
-        let shadowY: CGFloat = 4.0 * scale
-        let bobY: CGFloat = CGFloat(sin(viewModel.floatPhase * 1.15)) * 2.0 * scale
+        let headSize: CGFloat = 11.5 * scale
+        let subSize: CGFloat = 9.5 * scale
+        let padH: CGFloat = 11.0 * scale
+        let padV: CGFloat = 6.5 * scale
+        let corner: CGFloat = 12.0 * scale
+        let shadowR: CGFloat = 7.0 * scale
+        let shadowY: CGFloat = 3.0 * scale
+        let bobY: CGFloat = CGFloat(sin(viewModel.floatPhase * 1.15)) * 1.5 * scale
         let topColor = Color(red: 1.0, green: 0.62, blue: 0.11)
         let botColor = Color(red: 0.92, green: 0.34, blue: 0.05)
         let grad = LinearGradient(colors: [topColor, botColor], startPoint: .top, endPoint: .bottom)
-        let glow = Color(red: 0.95, green: 0.42, blue: 0.08).opacity(0.48)
+        let glow = Color(red: 0.95, green: 0.42, blue: 0.08).opacity(0.45)
 
         return VStack(spacing: 0) {
-            VStack(spacing: 2 * scale) {
+            VStack(spacing: 1.5 * scale) {
                 Text(headline)
                     .font(.system(size: headSize, weight: .heavy))
                     .foregroundColor(.white)
@@ -319,18 +312,18 @@ public struct PetFloatingView: View {
 
             SpeechPointerTriangle()
                 .fill(botColor)
-                .frame(width: 14 * scale, height: 7 * scale)
+                .frame(width: 10 * scale, height: 5 * scale)
         }
         .shadow(color: glow, radius: shadowR, x: 0, y: shadowY)
         .offset(y: bobY)
     }
 
     private func emeraldDonePill(text: String, scale: CGFloat) -> some View {
-        let fontSize: CGFloat = 12.5 * scale
-        let padH: CGFloat = 14.0 * scale
-        let padV: CGFloat = 7.0 * scale
-        let shadowR: CGFloat = 8.0 * scale
-        let shadowY: CGFloat = 4.0 * scale
+        let fontSize: CGFloat = 10.5 * scale
+        let padH: CGFloat = 10.0 * scale
+        let padV: CGFloat = 5.0 * scale
+        let shadowR: CGFloat = 6.0 * scale
+        let shadowY: CGFloat = 2.5 * scale
         let topColor = Color(red: 0.14, green: 0.84, blue: 0.56)
         let botColor = Color(red: 0.05, green: 0.60, blue: 0.44)
         let grad = LinearGradient(colors: [topColor, botColor], startPoint: .top, endPoint: .bottom)
@@ -343,15 +336,15 @@ public struct PetFloatingView: View {
             .padding(.vertical, padV)
             .background(Capsule().fill(grad))
             .overlay(Capsule().stroke(Color.white.opacity(0.38), lineWidth: 1))
-            .shadow(color: Color.black.opacity(0.32), radius: shadowR, x: 0, y: shadowY)
+            .shadow(color: Color.black.opacity(0.30), radius: shadowR, x: 0, y: shadowY)
     }
 
     private func subtleDarkPill(text: String, scale: CGFloat) -> some View {
-        let fontSize: CGFloat = 11.5 * scale
-        let padH: CGFloat = 12.0 * scale
-        let padV: CGFloat = 6.0 * scale
-        let shadowR: CGFloat = 6.0 * scale
-        let shadowY: CGFloat = 3.0 * scale
+        let fontSize: CGFloat = 10.5 * scale
+        let padH: CGFloat = 10.0 * scale
+        let padV: CGFloat = 5.0 * scale
+        let shadowR: CGFloat = 5.0 * scale
+        let shadowY: CGFloat = 2.5 * scale
         let fg = Color(red: 0.92, green: 0.94, blue: 1.0)
         let bg = Color(red: 0.09, green: 0.11, blue: 0.18).opacity(0.88)
         let stroke = Color(red: 0.28, green: 0.84, blue: 1.0).opacity(0.45)
