@@ -42,13 +42,24 @@ public struct PetFloatingView: View {
     private var primaryAccent: Color {
         switch viewModel.displayMood {
         case .waitingAuth:
-            return Color(red: 1.0, green: 0.58, blue: 0.12)
+            return Color(red: 1.0, green: 0.48, blue: 0.08)
         case .completed:
-            return Color(red: 0.18, green: 0.88, blue: 0.58)
+            return Color(red: 0.05, green: 0.96, blue: 0.62)
         case .working:
-            return Color(red: 0.22, green: 0.86, blue: 1.0)
+            return Color(red: 0.0, green: 0.90, blue: 1.0)
         case .idle:
-            return Color(red: 0.30, green: 0.82, blue: 0.98)
+            return Color(red: 0.0, green: 0.84, blue: 1.0)
+        }
+    }
+
+    private var secondaryNeon: Color {
+        switch viewModel.displayMood {
+        case .waitingAuth:
+            return Color(red: 1.0, green: 0.18, blue: 0.32)
+        case .completed:
+            return Color(red: 0.0, green: 0.88, blue: 1.0)
+        case .working, .idle:
+            return Color(red: 1.0, green: 0.16, blue: 0.54)
         }
     }
 
@@ -194,22 +205,29 @@ public struct PetFloatingView: View {
             || viewModel.activeTrick == .frontflip
             || viewModel.activeTrick == .doubleFlip
             || viewModel.activeTrick == .spin360
-        let flare: Double = isStunt ? 0.48 : 0.0
-        let outerW = (54.0 + pulse * 10.0 + flare * 16.0) * Double(scale)
-        let outerH = (9.5 + pulse * 2.2) * Double(scale)
-        let innerW = (32.0 + pulse * 5.0) * Double(scale)
-        let innerH = (5.5 + pulse * 1.3) * Double(scale)
+        let flare: Double = isStunt ? 0.45 : 0.0
+        let outerW = (58.0 + pulse * 10.0 + flare * 18.0) * Double(scale)
+        let outerH = (10.5 + pulse * 2.2) * Double(scale)
+        let innerW = (34.0 + pulse * 5.0 + flare * 8.0) * Double(scale)
+        let innerH = (6.0 + pulse * 1.3) * Double(scale)
         let accent = primaryAccent
+        let sec = secondaryNeon
+        let dashOn = CGFloat(8.0) * scale
+        let dashOff = CGFloat(4.0) * scale
+        let dashPhase = CGFloat(viewModel.floatPhase * 10.0)
+        let outerStyle = StrokeStyle(lineWidth: 1.6, lineCap: .round, dash: [dashOn, dashOff], dashPhase: dashPhase)
 
         return Canvas { ctx, size in
             let cx = size.width / 2
             let cy = size.height / 2
             let outerRect = CGRect(x: cx - outerW / 2, y: cy - outerH / 2, width: outerW, height: outerH)
             let innerRect = CGRect(x: cx - innerW / 2, y: cy - innerH / 2, width: innerW, height: innerH)
-            ctx.stroke(Path(ellipseIn: outerRect), with: .color(accent.opacity(0.30 + pulse * 0.24 + flare)), lineWidth: 1.5)
-            ctx.fill(Path(ellipseIn: innerRect), with: .color(accent.opacity(0.15 + pulse * 0.16 + flare * 0.5)))
+            ctx.fill(Path(ellipseIn: outerRect), with: .color(accent.opacity(0.08 + pulse * 0.08 + flare * 0.25)))
+            ctx.stroke(Path(ellipseIn: outerRect), with: .color(accent.opacity(0.45 + pulse * 0.30 + flare)), style: outerStyle)
+            ctx.fill(Path(ellipseIn: innerRect), with: .color(sec.opacity(0.16 + pulse * 0.14 + flare * 0.35)))
+            ctx.stroke(Path(ellipseIn: innerRect), with: .color(sec.opacity(0.55 + pulse * 0.25 + flare * 0.5)), lineWidth: 1.1)
         }
-        .frame(width: 104 * scale, height: 18 * scale)
+        .frame(width: 112 * scale, height: 20 * scale)
         .allowsHitTesting(false)
     }
 
@@ -236,13 +254,16 @@ public struct PetFloatingView: View {
             }
 
             if case .idle = viewModel.displayMood {
+                let sec = secondaryNeon
                 ForEach(0..<2, id: \.self) { idx in
                     let a = phase * 0.45 + Double(idx) * .pi
                     let ox = CGFloat(cos(a)) * 44 * scale
                     let oy = CGFloat(sin(a * 1.4)) * 18 * scale - 16 * scale
+                    let dotColor = idx == 0 ? accent : sec
                     Circle()
-                        .fill(Color.white.opacity(0.55))
-                        .frame(width: 2.8 * scale, height: 2.8 * scale)
+                        .fill(dotColor.opacity(0.75))
+                        .frame(width: 3.0 * scale, height: 3.0 * scale)
+                        .shadow(color: dotColor.opacity(0.7), radius: 2 * scale)
                         .offset(x: ox, y: oy)
                 }
             }
@@ -251,22 +272,28 @@ public struct PetFloatingView: View {
             case .doubleFlip:
                 let r = CGFloat(32 + p * 32) * scale
                 let op = sin(p * .pi)
+                let sec = secondaryNeon
                 ForEach(0..<6, id: \.self) { i in
                     let ang = Double(i) * (.pi / 3.0) + p * 2.4
-                    Text("✦")
+                    let glyph = i % 2 == 0 ? "◈" : "⚡"
+                    let col = i % 2 == 0 ? accent : sec
+                    Text(glyph)
                         .font(.system(size: 13 * scale, weight: .bold))
-                        .foregroundColor(Color(red: 1.0, green: 0.86, blue: 0.30))
+                        .foregroundColor(col)
                         .opacity(op)
                         .offset(x: CGFloat(cos(ang)) * r, y: CGFloat(sin(ang)) * r - 14 * scale)
                 }
             case .backflip, .frontflip, .spin360, .cheerTripleHop:
                 let r = CGFloat(30 + p * 28) * scale
                 let op = sin(p * .pi)
+                let sec = secondaryNeon
                 ForEach(0..<4, id: \.self) { i in
                     let ang = Double(i) * (.pi / 2.0) + .pi / 4.0 + p * 1.2
-                    Text("✦")
+                    let glyph = i % 2 == 0 ? "◈" : "⚡"
+                    let col = i % 2 == 0 ? accent : sec
+                    Text(glyph)
                         .font(.system(size: 12 * scale, weight: .bold))
-                        .foregroundColor(Color(red: 1.0, green: 0.85, blue: 0.35))
+                        .foregroundColor(col)
                         .opacity(op)
                         .offset(x: CGFloat(cos(ang)) * r, y: CGFloat(sin(ang)) * r - 12 * scale)
                 }
@@ -379,10 +406,12 @@ public struct PetFloatingView: View {
         let padH: CGFloat = 11.0 * scale
         let padV: CGFloat = 6.5 * scale
         let corner: CGFloat = 12.0 * scale
-        let topBg = Color(red: 0.08, green: 0.12, blue: 0.18).opacity(0.95)
-        let botBg = Color(red: 0.05, green: 0.07, blue: 0.12).opacity(0.96)
+        let topBg = Color(red: 0.05, green: 0.07, blue: 0.12).opacity(0.95)
+        let botBg = Color(red: 0.03, green: 0.04, blue: 0.08).opacity(0.97)
         let grad = LinearGradient(colors: [topBg, botBg], startPoint: .top, endPoint: .bottom)
-        let border = Color(red: 0.22, green: 0.82, blue: 0.98).opacity(0.68)
+        let cyanNeon = Color(red: 0.0, green: 0.90, blue: 1.0)
+        let magNeon = Color(red: 1.0, green: 0.16, blue: 0.54)
+        let borderGrad = LinearGradient(colors: [cyanNeon, magNeon], startPoint: .topLeading, endPoint: .bottomTrailing)
 
         return VStack(spacing: 0) {
             Text(text)
@@ -393,13 +422,13 @@ public struct PetFloatingView: View {
                 .padding(.horizontal, padH)
                 .padding(.vertical, padV)
                 .background(RoundedRectangle(cornerRadius: corner).fill(grad))
-                .overlay(RoundedRectangle(cornerRadius: corner).stroke(border, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: corner).stroke(borderGrad, lineWidth: 1.2))
 
             SpeechPointerTriangle()
                 .fill(botBg)
                 .frame(width: 9 * scale, height: 5 * scale)
         }
-        .shadow(color: border.opacity(0.32), radius: 7 * scale, x: 0, y: 3 * scale)
+        .shadow(color: cyanNeon.opacity(0.36), radius: 7 * scale, x: 0, y: 3 * scale)
     }
 
     private func twoLineOrangeAlertCard(headline: String, subline: String, scale: CGFloat) -> some View {

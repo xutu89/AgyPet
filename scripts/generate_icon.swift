@@ -23,8 +23,8 @@ ctx.addPath(squircle)
 ctx.clip()
 
 let colors = [
-    CGColor(red: 0.14, green: 0.12, blue: 0.25, alpha: 1.0),
-    CGColor(red: 0.08, green: 0.10, blue: 0.18, alpha: 1.0)
+    CGColor(red: 0.05, green: 0.07, blue: 0.13, alpha: 1.0),
+    CGColor(red: 0.09, green: 0.05, blue: 0.15, alpha: 1.0)
 ] as CFArray
 if let grad = CGGradient(colorsSpace: cs, colors: colors, locations: [0.0, 1.0]) {
     ctx.drawLinearGradient(grad, start: CGPoint(x: 0, y: size), end: CGPoint(x: size, y: 0), options: [])
@@ -44,8 +44,8 @@ ctx.fill(CGRect(x: 794, y: 745, width: 22, height: 80))
 
 ctx.resetClip()
 ctx.addPath(squircle)
-ctx.setStrokeColor(CGColor(red: 0.78, green: 0.68, blue: 0.99, alpha: 0.55))
-ctx.setLineWidth(10)
+ctx.setStrokeColor(CGColor(red: 0.0, green: 0.88, blue: 1.0, alpha: 0.82))
+ctx.setLineWidth(12)
 ctx.strokePath()
 
 guard let cg = ctx.makeImage(),
