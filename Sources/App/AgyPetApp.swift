@@ -151,7 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         flipItem.target = self
         menu.addItem(flipItem)
 
-        let greetItem = NSMenuItem(title: "💝 跟我打个招呼 / 夸夸我", action: #selector(doGreet), keyEquivalent: "")
+        let greetItem = NSMenuItem(title: "🍻 呼叫僚机 / 整两句", action: #selector(doGreet), keyEquivalent: "")
         greetItem.target = self
         menu.addItem(greetItem)
 

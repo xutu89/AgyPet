@@ -244,9 +244,9 @@ public final class PetViewModel: ObservableObject {
     public func performSomersaultNow() {
         guard !displayMood.isWaitingAuth else { return }
         let choices: [(RobotTrick, String)] = [
-            (.backflip, "🤸 嘿咻！给你来个空中后空翻～"),
-            (.frontflip, "🌀 前空翻 360° 稳稳落地！鼓掌👏"),
-            (.doubleFlip, "🤩 大招！无重力 720° 二连空翻！")
+            (.backflip, "🤸 反重力后空翻！陀螺仪零误差落地"),
+            (.frontflip, "🌀 360° 战术前空翻，祝这把构建零报错"),
+            (.doubleFlip, "🔥 超频 720° 二连翻！算力气场全开")
         ]
         let (flip, line) = choices.randomElement() ?? choices[0]
         triggerTrick(flip)

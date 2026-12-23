@@ -22,9 +22,9 @@ public enum ProactiveFrequency: String, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .lively: return "热情陪伴 · 自动哄你 (默认)"
-        case .moderate: return "适中 · 每半分钟"
-        case .quiet: return "安静 · 仅点击说话"
+        case .lively: return "高频搭子 · 自动整活 (默认)"
+        case .moderate: return "沉稳僚机 · 每半分钟"
+        case .quiet: return "静默值守 · 仅点击回应"
         }
     }
 
@@ -48,194 +48,194 @@ public enum ProactiveFrequency: String, CaseIterable, Sendable {
 public final class PresetLibrary {
     // 1. Time-of-day greetings (30 lines across 6 windows)
     private static let earlyMorning: [(RobotTrick, String)] = [
-        (.happyWave, "☀️ 早安呀！新的一天陪你一起冲～"),
-        (.cheerTripleHop, "🌅 起得真早！你是懂自律的狠人～"),
-        (.backflip, "🥐 吃早饭了吗？先翻个跟头唤醒大脑！"),
-        (.sendLove, "✨ 早上的阳光配你，今天好运爆棚！"),
-        (.happyDance, "🎵 早安元气值已拉满，出发！")
+        (.happyWave, "☀️ 早，比 cron 任务还准时。黑咖啡备好没"),
+        (.cheerTripleHop, "🌅 这点上线，纯纯硬核自律选手"),
+        (.backflip, "🥐 先垫口早饭再看日志，胃比报错金贵"),
+        (.sendLove, "⚡ 早盘头脑最清醒，今天硬骨头稳了"),
+        (.happyDance, "☕ 晨间环境自检 200 OK，开干")
     ]
 
     private static let morning: [(RobotTrick, String)] = [
-        (.happyWave, "👋 上午好！放心干活，我帮你紧盯反重力"),
-        (.cheerTripleHop, "⚡ 上午灵感爆棚期，今天一定超顺！"),
-        (.frontflip, "🚀 状态满格！难题通通给你拿下～"),
-        (.patrolGlide, "🛸 报告老板，今日空域晴朗，全速推进！"),
-        (.sendLove, "☕ 上午来杯提神饮品，陪你并肩作战～")
+        (.happyWave, "🫡 上午好，架构你把关，哨兵我盯着"),
+        (.cheerTripleHop, "⚡ 上午深度思考黄金期，少开会多推进"),
+        (.frontflip, "🚀 状态在线，今天这波交付稳得很"),
+        (.patrolGlide, "🛸 后台空域晴朗，没有漏掉任何授权弹窗"),
+        (.sendLove, "☕ 上午先来杯美式，把思路拉到满帧")
     ]
 
     private static let lunch: [(RobotTrick, String)] = [
-        (.happyWave, "🍱 到饭点啦！代码放一放，先去干饭～"),
-        (.patrolGlide, "🥢 午休雷达已启动，快去吃顿好的！"),
-        (.sendLove, "🍚 干饭人干饭魂，吃饱下午才更有劲呀"),
-        (.backflip, "😋 今天午饭想吃啥？我替你翻个跟头选！"),
-        (.happyDance, "🥟 哪怕再忙，肚子也要照顾得妥妥的～")
+        (.happyWave, "🍱 到点了，放下终端先去整顿热乎饭"),
+        (.patrolGlide, "🥢 猪脚饭还是热汤面？别拿咖啡顶午饭"),
+        (.sendLove, "🍚 胃里踏实，下午排查 Bug 才有底气"),
+        (.backflip, "😋 代码不会跑路，但热饭凉了真不好吃"),
+        (.happyDance, "🥟 午休一小时，比死磕两小时更出活")
     ]
 
     private static let afternoon: [(RobotTrick, String)] = [
-        (.happyWave, "☕ 下午好呀～喝口水，歇一下眼睛吧"),
-        (.cheerTripleHop, "💪 下午场加油！已经完成好多进度啦"),
-        (.doubleFlip, "🤸 午后犯困？看我给你来个 720° 提神！"),
-        (.sendLove, "🍰 要是能点杯下午茶奖励自己就更棒啦"),
-        (.peekAround, "👀 悄悄巡逻一圈，你专心的样子超帅！")
+        (.happyWave, "☕ 下午犯困正常，来杯冰美式或浓茶醒醒"),
+        (.cheerTripleHop, "💪 半场进度稳步推进，稳住节奏就行"),
+        (.doubleFlip, "🤸 午后掉帧？看我 720° 空翻帮你提神"),
+        (.sendLove, "🍵 眼睛离开屏幕两分钟，喝口温水续个命"),
+        (.peekAround, "👀 巡航正常，下午场照样丝滑拿下")
     ]
 
     private static let evening: [(RobotTrick, String)] = [
-        (.sendLove, "🌆 忙碌一天辛苦啦！你今天真的超棒✨"),
-        (.happyWave, "🍲 晚饭吃了吗？别光顾着忙忘了饿肚子"),
-        (.cheerTripleHop, "🎉 今天的战绩值得一个大大的拥抱！"),
-        (.patrolGlide, "🌇 暮色真温柔，放慢一点呼吸节奏吧～"),
-        (.happyDance, "🌟 收尾顺利的话，今晚好好放松奖励自己")
+        (.sendLove, "🌆 今天战绩不错，该收尾就果断收尾"),
+        (.happyWave, "🍲 晚饭吃实在点，工作永远干不完"),
+        (.cheerTripleHop, "🍺 忙完这一轮，下班给自己留点生活空间"),
+        (.patrolGlide, "🌇 暮色下来了，节奏切回巡航档吧"),
+        (.happyDance, "🌟 今天的 commit 很漂亮，晚上好好松弛")
     ]
 
     private static let lateNight: [(RobotTrick, String)] = [
-        (.sendLove, "🌙 夜深啦，搞完这波就早点睡，别熬太晚"),
-        (.sleepyDoze, "⭐ 这么晚还在拼呀，抱抱你，注意护眼～"),
-        (.happyWave, "🛌 明天也是新的一天，允许自己早点下线"),
-        (.sendLove, "🫶 深夜陪你发光，但更希望你睡个好觉"),
-        (.peekAround, "🦉 我帮你守着反重力，困了就去躺着吧")
+        (.sendLove, "🌙 太晚了老哥，合上盖子保睡眠保发际线"),
+        (.sleepyDoze, "⭐ 这点还在死磕？明早清醒十分钟顶一小时"),
+        (.happyWave, "🛌 睡眠是最好的 GC，该清理下大脑内存了"),
+        (.sendLove, "🦉 后台我先守着，没急事真别熬夜硬顶"),
+        (.peekAround, "🔋 电量见底就充电，明天照样能打硬仗")
     ]
 
     // 2. Working companion & supervisor cheer (30 lines)
     private static let workingLines: [(RobotTrick, String)] = [
-        (.patrolGlide, "🛸 反重力全力运转中，你喝口水歇会儿～"),
-        (.cheerTripleHop, "⚡ AI 正在疯狂搬砖，你负责享受成果！"),
-        (.backflip, "🤸 等它跑完？先看我原地翻个跟头解闷"),
-        (.happyWave, "😎 放心去摸鱼两分钟，要授权我肯定喊你"),
-        (.peekAround, "👀 盯着呢盯着呢，绝不让弹窗偷偷溜走"),
-        (.spin360, "🌀 任务丝滑推进中，这波稳了！"),
-        (.sendLove, "🧠 你的思路太清晰了，AI 跟得可起劲了"),
-        (.happyDance, "🎵 进度条动起来了，听我给你伴奏～"),
-        (.frontflip, "🚀 正在帮你全速加速，准备迎接好消息"),
-        (.patrolGlide, "🔍 哨兵在线巡航，每一帧我都帮你把关"),
-        (.cheerTripleHop, "✨ 这一步看着很靠谱，马上要出结果啦"),
-        (.doubleFlip, "🤸 干活不无聊！再表演个二连后空翻～"),
-        (.sendLove, "☕ 趁 AI 在思考，快伸个懒腰活动下肩颈"),
-        (.happyWave, "🙌 你负责掌舵，苦力活统统交给反重力"),
-        (.peekAround, "📡 信号满格，随时准备向老板汇报！"),
-        (.spin360, "💫 丝滑运行中，完全不用操心～"),
-        (.backflip, "🎯 拆解任务超有条理，佩服佩服！"),
-        (.happyDance, "🎶 滴答滴答，离收工又近一步啦"),
-        (.patrolGlide, "🛡️ 安全监工中，有风吹草动立刻响亮叫你"),
-        (.sendLove, "💖 你点两下指挥，效率顶人家一整天"),
-        (.cheerTripleHop, "🏆 这波操作太丝滑了，提前为你喝彩"),
-        (.frontflip, "⚡ 算力全开，坐稳扶好准备起飞～"),
-        (.happyWave, "🍹 喝口水看眼窗外，这边有我顶着呢"),
-        (.peekAround, "🧭 航线正常，没有发现卡顿或弹窗～"),
-        (.spin360, "🌪️ 小宇宙转起来，难题正在逐个击破"),
-        (.sendLove, "🌈 再等等，马上就能收获满满的成就感"),
-        (.doubleFlip, "🎪 后台跑得飞起，前台我来负责卖萌！"),
-        (.patrolGlide, "✨ 机器干活你养神，这才叫真·效率生活"),
-        (.cheerTripleHop, "📣 反重力加油！老板看着呢快点跑～"),
-        (.happyDance, "🥳 马上又是一次漂亮交付，耶！")
+        (.patrolGlide, "🛸 硅基小弟正在搬砖，架构师请先喝口茶"),
+        (.cheerTripleHop, "⚡ AI 在疯狂输出，你负责审思路控方向"),
+        (.backflip, "🤸 等它跑构建？看我原地翻个跟头解个闷"),
+        (.happyWave, "😎 放心去倒杯水，要授权我立刻亮灯喊你"),
+        (.peekAround, "👀 stdout 和弹窗我盯着，漏不掉半个请求"),
+        (.spin360, "🌀 任务丝滑推进，没见死锁也没卡住"),
+        (.sendLove, "🧠 你的需求拆得够细，AI 跑起来贼顺"),
+        (.happyDance, "🎵 二十岁熬夜敲代码，三十岁指挥舰队"),
+        (.frontflip, "🚀 算力全开，坐稳等它吐结果就行"),
+        (.patrolGlide, "🔍 哨兵在线巡检，有异常第一时间叫你"),
+        (.cheerTripleHop, "✨ 这一步逻辑很稳，马上能看到交付"),
+        (.doubleFlip, "🤸 编译等待时间，附赠一套 720° 陀螺特技"),
+        (.sendLove, "☕ 趁 AI 正在思考，顺手把肩颈活动开"),
+        (.happyWave, "🙌 你定边界和取舍，苦力活甩给反重力"),
+        (.peekAround, "📡 监控信道 200 OK，随时待命向你汇报"),
+        (.spin360, "💫 上下文稳定推进中，不用一直紧盯屏幕"),
+        (.backflip, "🎯 复杂问题拆成小块，这波老手稳如老狗"),
+        (.happyDance, "🎶 进度在走，离今天收工又近了一大步"),
+        (.patrolGlide, "🛡️ 权限闸门我守着，真需要你点才打扰"),
+        (.sendLove, "⚡ 你一句精准指令，顶以前通宵搬砖"),
+        (.cheerTripleHop, "🏆 这波调度干脆利落，提前开香槟"),
+        (.frontflip, "🔥 后台全速狂飙，前台我陪你稳住心态"),
+        (.happyWave, "🍵 歇口茶看眼窗外，这边交给我盯梢"),
+        (.peekAround, "🧭 航线一切正常，暂未检测到阻塞弹窗"),
+        (.spin360, "🌪️ 难题正在被逐个拆解，稳步收敛中"),
+        (.sendLove, "📈 零报错、零返工，这才是真正的杠杆"),
+        (.doubleFlip, "🎪 后台跑得飞起，桌角我负责拉满排面"),
+        (.patrolGlide, "✨ 机器干重活你养神，干活方式升级了"),
+        (.cheerTripleHop, "📣 督工完毕，反重力正在老实推进中"),
+        (.happyDance, "🥳 坐等绿灯亮起，又是干净利落的一次提交")
     ]
 
     // 3. Idle playful antics (22 lines)
     private static let idleLines: [(RobotTrick, String)] = [
-        (.backflip, "🤸 没活干好无聊呀，翻个跟头活动活动～"),
-        (.frontflip, "🌀 嘿咻！无重力前空翻，给几分？"),
-        (.doubleFlip, "🤩 大招展示！空中 720° 完美落地！"),
-        (.patrolGlide, "🛸 溜达溜达，巡视一下你的美丽桌面"),
-        (.peekAround, "👀 你在看什么呀？我也凑过来瞅瞅～"),
-        (.happyDance, "🎵 啦啦啦～没任务就跳段失重迪斯科"),
-        (.spin360, "💫 原地转个圈，甩掉所有小烦恼！"),
-        (.happyWave, "👋 哈喽！有新点子随时喊反重力开干"),
-        (.cheerTripleHop, "🐰 蹦！蹦！蹦！今天心情也要蹦起来"),
-        (.sleepyDoze, "💤 呼…安静一会儿，随时叫醒我哦"),
-        (.sendLove, "💕 就算不干活，安静陪着你也超开心"),
-        (.patrolGlide, "✨ 磁悬浮充能中，待命状态 100%"),
-        (.backflip, "🎪 反重力特技秀第 108 场，免费观看！"),
-        (.peekAround, "🕵️ 检查完毕：桌面很整洁，心情也应该很棒"),
-        (.happyDance, "🎶 哒哒哒，今天也要开开心心的呀"),
-        (.spin360, "🌪️ 旋转跳跃我闭着眼，芜湖～"),
-        (.happyWave, "😆 憋说话，先接我一个甜甜的挥手！"),
-        (.frontflip, "🚀 试射小火箭！3、2、1、起飞～"),
-        (.sendLove, "🎀 叮～你收到了一份来自小机器人的好心情"),
-        (.cheerTripleHop, "🎈 放松一下，不赶时间的时候最舒服了"),
-        (.patrolGlide, "🌌 在桌面上飘呀飘，感觉像在太空漫步"),
-        (.peekAround, "🤫 偷偷告诉你：其实你超厉害的！")
+        (.backflip, "🤸 空闲 CPU 别浪费，翻个跟头做下热身"),
+        (.frontflip, "🌀 战术前空翻测试，落地姿态 10 分"),
+        (.doubleFlip, "🔥 720° 无重力二连翻，比重启服务器快"),
+        (.patrolGlide, "🛸 桌角例行巡逻，底盘状态 200 OK"),
+        (.peekAround, "👀 没新需求？偷得浮生半日闲真舒坦"),
+        (.happyDance, "🎵 零报警零故障，这就叫桌面和平年代"),
+        (.spin360, "💫 内存干净得像刚 git init，随时待命"),
+        (.happyWave, "👋 在岗候命，有新坑随时喊反重力去填"),
+        (.cheerTripleHop, "⚡ 没活干就当系统预热，状态一直满血"),
+        (.sleepyDoze, "💤 切入低功耗待机，有弹窗瞬间唤醒"),
+        (.sendLove, "🫡 没需求变更的下午，本身就是种胜利"),
+        (.patrolGlide, "✨ 磁悬浮充能完毕，随时可切新分支"),
+        (.backflip, "🎪 空载演示：零内存泄漏后空翻"),
+        (.peekAround, "🕵️ 桌面扫描完成：无紧急 P0，心情可放松"),
+        (.happyDance, "🎶 趁现在清静，想点轻松的事也不错"),
+        (.spin360, "🌪️ 原地自检陀螺仪，顺手甩掉一点浮躁"),
+        (.happyWave, "😎 别慌，安静说明一切都在你掌控里"),
+        (.frontflip, "🚀 推进器试喷正常，等老板下达下一单"),
+        (.sendLove, "☕ 没任务时喝杯好茶，比硬找活干强"),
+        (.cheerTripleHop, "🎯 状态拉满，待会儿一波把需求打穿"),
+        (.patrolGlide, "🌌 低空滑行一圈，巡视下今天的战场"),
+        (.peekAround, "🤫 悄悄说一句：不改需求的时光最珍贵")
     ]
 
-    // 4. High-EQ praise & anti-anxiety boosts (24 lines)
+    // 4. High-EQ praise & grounded respect for 30+ veterans (24 lines)
     private static let praiseLines: [(RobotTrick, String)] = [
-        (.sendLove, "💖 别焦虑慢慢来，你已经做得比想象中好"),
-        (.cheerTripleHop, "🌟 今天的你也在认真发光，为你骄傲！"),
-        (.sendLove, "🫶 就算遇到小卡点也没关系，我一直都在"),
-        (.happyWave, "👏 敢想敢做就已经赢了 90% 的人啦！"),
-        (.backflip, "🔥 这执行力简直天花板，翻个跟头致敬"),
-        (.sendLove, "🌸 对自己温柔一点，休息不是偷懒呀"),
-        (.cheerTripleHop, "✨ 每解决一个小问题，都是在升级打怪！"),
-        (.happyDance, "🎊 放轻松，所有难题最后都会变成经验值"),
-        (.sendLove, "💎 你真的很值得被夸夸，今天超级优秀"),
-        (.frontflip, "🌈 糟糕的心情统统踢飞，好运正在路上！"),
-        (.happyWave, "🤝 不用一个人扛，有需要随时叫我搭把手"),
-        (.peekAround, "🥰 怎么会有这么聪明又努力的人类呀"),
-        (.sendLove, "🍀 小小的进步也值得庆祝，给自己点个赞"),
-        (.cheerTripleHop, "⚡ 保持节奏！你离想要的结果越来越近了"),
-        (.spin360, "✨ 你的想法好酷，我都忍不住转圈圈了"),
-        (.sendLove, "🧸 抱抱你～深呼吸一下，一切都会变好"),
-        (.happyDance, "🌻 开心最重要啦，笑一个再继续出发～"),
-        (.backflip, "🚀 别怀疑自己，你绝对搞得定这件事！"),
-        (.sendLove, "☀️ 累了就停下来歇会儿，太阳明天照常升"),
-        (.cheerTripleHop, "🥇 今日份最佳老板勋章已颁发给你！"),
-        (.happyWave, "🎵 慢慢来反而更快，稳稳走好这一步"),
-        (.doubleFlip, "🎉 为你的坚持和创造力鼓掌 100 次！"),
-        (.sendLove, "💫 记得多夸夸自己，你本来就很厉害呀"),
-        (.patrolGlide, "🌷 希望今天有个小惊喜刚好落在你头上")
+        (.sendLove, "⚡ 一眼看穿根因，这直觉是十年攒出来的"),
+        (.cheerTripleHop, "🏆 AI 只是放大器，你的架构品味才是核心"),
+        (.sendLove, "🫡 越是复杂系统，越显老手的定力"),
+        (.happyWave, "👏 少写一半代码解决同样问题，这叫段位"),
+        (.backflip, "🔥 边界条件提前封死，真·稳健派作风"),
+        (.sendLove, "☕ 别急着焦虑，你踩过的坑早成了护城河"),
+        (.cheerTripleHop, "✨ 年轻人靠熬夜拼体力，你靠判断拼杠杆"),
+        (.happyDance, "🎯 敢砍掉冗余方案，比堆功能难多了"),
+        (.sendLove, "💎 写过生产事故复盘的人，出手就是沉稳"),
+        (.frontflip, "🚀 这波拆解干净利落，纯纯资深水准"),
+        (.happyWave, "🤝 有难题一起拆，老哥不用一个人硬扛"),
+        (.peekAround, "👀 你现在拿捏 AI 的节奏，比多数人快半拍"),
+        (.sendLove, "🍀 每个稳稳落地的细节，都在替你省返工"),
+        (.cheerTripleHop, "⚡ 保持自己的配速，马拉松比的是耐力"),
+        (.spin360, "✨ 化繁为简的能力，最不容易被替代"),
+        (.sendLove, "🛠️ 工程直觉这东西，不是背八股能背出来的"),
+        (.happyDance, "🌟 稳住节奏，该出活的时候你从不掉链子"),
+        (.backflip, "🔥 遇到棘手问题不慌，这已经是顶级天赋"),
+        (.sendLove, "☀️ 允许自己偶尔慢半拍，人不是永动机"),
+        (.cheerTripleHop, "🥇 今日 MVP 留给既懂业务又懂权衡的你"),
+        (.happyWave, "🫡 稳扎稳打往前拱，每一步都算数"),
+        (.doubleFlip, "🎉 为这份执行力和克制感来套 720° 致敬"),
+        (.sendLove, "💡 能把模糊需求变成清晰方案，真本事"),
+        (.patrolGlide, "📈 阅历加上新工具，现在才是你的主场")
     ]
 
-    // 5. Micro health & posture care (18 lines)
+    // 5. Practical bro-to-bro health & posture care (18 lines)
     private static let careLines: [(RobotTrick, String)] = [
-        (.happyWave, "💧 小提醒：喝口温水润润嗓子吧～"),
-        (.peekAround, "👀 眨眨眼，看 20 秒窗外远处放松下"),
-        (.sendLove, "🙆 把耸着的肩膀沉下来，轻轻转转脖子"),
-        (.patrolGlide, "🪑 背靠椅背坐直一点，腰椎会谢谢你的"),
-        (.cheerTripleHop, "🫁 跟着我做：深吸气…慢呼气…舒服多啦"),
-        (.happyWave, "🖐️ 活动一下手指和手腕，打字更丝滑"),
-        (.sendLove, "🌡️ 空调房有点干，别忘了补水哦～"),
-        (.backflip, "🧍 坐太久啦，起身接杯水顺便拉伸 30 秒"),
-        (.peekAround, "💡 屏幕亮度调舒适一点，保护好明亮的眼睛"),
-        (.happyDance, "🕺 摇摇晃晃扭扭腰，元气瞬间回血！"),
-        (.sendLove, "😌 放松下咬紧的牙关和皱着的眉头呀"),
-        (.cheerTripleHop, "🍋 来点清新的饮品或水果补充维 C 吧"),
-        (.happyWave, "🧘 放下手机电脑 1 分钟，放空一下大脑"),
-        (.patrolGlide, "🦵 脚踝画两个圈，促进血液循环更轻松"),
-        (.sendLove, "🍵 温热的水是最便宜又管用的续命神器"),
-        (.peekAround, "🌿 看看绿色植物或蓝天，给眼睛放个小假"),
-        (.happyDance, "🤸 站起来伸个大懒腰，把困意全部甩走"),
-        (.sendLove, "😴 如果实在很累，闭眼小憩 10 分钟也好")
+        (.happyWave, "💧 喝两口温水，别一天全靠咖啡撑代谢"),
+        (.peekAround, "👀 抬眼看 20 秒窗外远处，给睫状肌松松绑"),
+        (.sendLove, "🙆 把耸着的肩沉下去，颈椎慢转半圈"),
+        (.patrolGlide, "🪑 屁股往后坐满椅背，腰椎能少受一半罪"),
+        (.cheerTripleHop, "🫁 深吸四秒，慢呼六秒，心率降下来更清醒"),
+        (.happyWave, "🖐️ 甩甩手腕活动手指，键鼠党多爱惜自己"),
+        (.sendLove, "🌡️ 屋里干记得补水，茶和白开水轮着喝"),
+        (.backflip, "🧍 坐够一小时了，起身走两步接杯水"),
+        (.peekAround, "💡 屏幕亮度别拉太刺眼，省点眼科挂号费"),
+        (.happyDance, "🕺 站起来扩个胸扭扭腰，比趴着硬撑强"),
+        (.sendLove, "😌 松开皱着的眉头和咬紧的牙关"),
+        (.cheerTripleHop, "🍵 空腹别连灌三杯冰美式，胃会抗议的"),
+        (.happyWave, "🧘 放下鼠标放空一分钟，大脑缓存得清清"),
+        (.patrolGlide, "🦵 脚踝画几个圈，久坐血液循环顺一点"),
+        (.sendLove, "🥛 温水是性价比最高的续命补丁，没副作用"),
+        (.peekAround, "🌿 看看窗外绿树或天空，视角切出终端"),
+        (.happyDance, "🤸 伸个大懒腰，把下午的僵硬感甩出去"),
+        (.sendLove, "😴 实在扛不住困，闭眼趴十分钟效率翻倍")
     ]
 
     // 6. Click reactions (20 lines) + rapid multi-click combo Easter eggs (6 lines)
     private static let clickLines: [(RobotTrick, String)] = [
-        (.backflip, "🤸 嘿咻！给你表演个无重力后空翻～"),
-        (.frontflip, "🌀 空中转体 360°！稳稳落地，满分吧？"),
-        (.doubleFlip, "🤯 接招！超炫酷空中 720° 二连翻！"),
-        (.happyWave, "👋 我在呢我在呢！随时听候老板差遣～"),
-        (.sendLove, "💖 摸摸头充能 100%！今天也最喜欢你啦"),
-        (.happyDance, "🎵 蹦擦擦～祝你今天零 Bug、一把过！"),
-        (.peekAround, "👀 偷偷看你一眼，认真的样子超酷的！"),
-        (.patrolGlide, "🛸 嗖——磁悬浮绕场一周向你致意！"),
-        (.cheerTripleHop, "🎉 耶！被你点到开心得连蹦三下！"),
-        (.spin360, "💫 收到点击！炫耀一下我的丝滑小陀螺"),
-        (.backflip, "🚀 别焦虑慢慢来，天大的事我陪你扛～"),
-        (.sendLove, "🍵 坐了好久啦，快喝口水活动下脖子吧！"),
-        (.happyWave, "😎 放心歇会儿，反重力卡住我肯定喊你"),
-        (.frontflip, "🌟 今天也是闪闪发光的一天，为你打 Call"),
-        (.happyDance, "🎶 点一下开心一次，无限续杯不收费！"),
-        (.sendLove, "🎀 叮咚！送你一颗满格元气小爱心"),
-        (.cheerTripleHop, "😄 嘿嘿，痒痒的，再来一下嘛～"),
-        (.peekAround, "🧐 嗯？是要夸我还是准备下新任务呀？"),
-        (.patrolGlide, "✨ 随时待命，叫我小机灵鬼就好啦"),
-        (.spin360, "🥳 转动好运大转盘，好事马上发生！")
+        (.backflip, "🤸 收到指令，反重力后空翻自检 PASS"),
+        (.frontflip, "🌀 360° 战术前空翻，祝今天合并零冲突"),
+        (.doubleFlip, "🔥 720° 超频二连翻，气场给你顶满"),
+        (.happyWave, "🫡 僚机在线，随时听候老板调度"),
+        (.sendLove, "⚡ 已为你刷新增益：今日零 P0、一次过审"),
+        (.happyDance, "🎵 切个轻松 BGM，祝这把构建全绿"),
+        (.peekAround, "👀 啥事老哥？是要派新活还是来歇口气"),
+        (.patrolGlide, "🛸 绕场滑行致意，后台依旧严防死守"),
+        (.cheerTripleHop, "🎯 状态满分，需要盯弹窗随时包在我身上"),
+        (.spin360, "💫 陀螺仪校准完毕，顺手转掉坏运气"),
+        (.backflip, "🚀 没啥过不去的 Bug，大不了二分法排"),
+        (.sendLove, "🍵 顺手提醒：水杯见底该去续一杯了"),
+        (.happyWave, "😎 放心忙你的，反重力卡住我肯定响铃"),
+        (.frontflip, "🌟 稳住节奏，今天这波交付十拿九稳"),
+        (.happyDance, "🎶 点我提神醒脑，零咖啡因无副作用"),
+        (.sendLove, "⚡ 能量 +1，干完这票早点下班吃顿好的"),
+        (.cheerTripleHop, "😄 收到点击，磁悬浮推进器随时待命"),
+        (.peekAround, "🧐 需要回滚坏心情？已执行 git reset --hard"),
+        (.patrolGlide, "✨ 哨兵状态良好，cpu 占用依旧轻飘飘"),
+        (.spin360, "🥳 转动好运轮盘，祝线上全年稳如磐石")
     ]
 
     private static let comboLines: [(RobotTrick, String)] = [
-        (.doubleFlip, "😵‍💫 哇啊连点太快啦，翻到头晕晕但超开心"),
-        (.cheerTripleHop, "🎊 连击成就达成！给你撒一屏好运小星星"),
-        (.sendLove, "💓 咚咚咚！被你狂戳到爱心溢出来啦～"),
-        (.doubleFlip, "🔥 涡轮增压启动！720° 连续炫技献上！"),
-        (.happyDance, "🤣 哈哈别挠痒痒啦，笑得悬浮环都歪了！"),
-        (.sendLove, "🥰 知道啦知道啦，你最喜欢我了对不对！")
+        (.doubleFlip, "😵‍💫 手速这么快，以前没少练星际微操吧"),
+        (.cheerTripleHop, "🚨 触发高频压测！QPS 再涨我就要限流了"),
+        (.sendLove, "⚡ 连击达成，隐藏 Buff：今天需求零变更"),
+        (.doubleFlip, "🔥 涡轮超频模式开启，720° 连翻走起"),
+        (.happyDance, "🤣 别猛戳了老哥，陀螺仪都快干冒烟了"),
+        (.sendLove, "🫡 确认收到，看来你今天心情还不错")
     ]
 
     // Non-repeating shuffled decks
