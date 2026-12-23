@@ -3,6 +3,15 @@ import AppKit
 import Combine
 import SwiftUI
 
+public enum RobotTrick: Equatable, Sendable {
+    case none
+    case spin360
+    case peekAround
+    case boostJump
+    case happyWave
+    case sleepyDoze
+}
+
 @MainActor
 public final class PetViewModel: ObservableObject {
     private let monitor = AntigravityMonitor()
@@ -16,13 +25,13 @@ public final class PetViewModel: ObservableObject {
     }
     @Published public var showWorkingBubble: Bool {
         didSet {
-            defaults.set(showWorkingBubble, forKey: "showWorkingBubble")
+            defaults.set(showWorkingBubble, forKey: "showWorkingBubble_v2")
             refreshDisplayMood()
         }
     }
     @Published public var showCompletedBubble: Bool {
         didSet {
-            defaults.set(showCompletedBubble, forKey: "showCompletedBubble")
+            defaults.set(showCompletedBubble, forKey: "showCompletedBubble_v2")
             refreshDisplayMood()
         }
     }
@@ -35,6 +44,8 @@ public final class PetViewModel: ObservableObject {
     @Published public var isHovering: Bool = false
     @Published public var hopOffset: CGFloat = 0
     @Published public var floatPhase: Double = 0
+    @Published public var activeTrick: RobotTrick = .none
+    @Published public var trickProgress: Double = 0
 
     public var idleImage: NSImage?
     public var alertImage: NSImage?
@@ -42,7 +53,8 @@ public final class PetViewModel: ObservableObject {
 
     private var liveMood: PetMood = .idle
     private var previousWaitingIds: Set<String> = []
-    private var previousRunningById: [String: String] = [:]
+    private var everConfirmedRunning: [String: String] = [:]
+    private var missingTicksCount: [String: Int] = [:]
     private var demoMoodOverride: PetMood?
     private var completedMoodOverride: PetMood?
     private var pollTimer: Timer?
@@ -50,10 +62,15 @@ public final class PetViewModel: ObservableObject {
     private var demoWorkItem: DispatchWorkItem?
     private var completedWorkItem: DispatchWorkItem?
 
+    private var trickElapsed: Double = 0
+    private var trickDuration: Double = 1.0
+    private var nextTrickCountdown: Double = 6.0
+    private var idleDuration: Double = 0
+
     public init() {
         self.soundEnabled = defaults.object(forKey: "soundEnabled") as? Bool ?? true
-        self.showWorkingBubble = defaults.object(forKey: "showWorkingBubble") as? Bool ?? false
-        self.showCompletedBubble = defaults.object(forKey: "showCompletedBubble") as? Bool ?? true
+        self.showWorkingBubble = defaults.object(forKey: "showWorkingBubble_v2") as? Bool ?? true
+        self.showCompletedBubble = defaults.object(forKey: "showCompletedBubble_v2") as? Bool ?? true
         let savedScale = defaults.double(forKey: "petScale")
         self.petScale = savedScale > 0.5 ? savedScale : 1.0
 
@@ -76,11 +93,13 @@ public final class PetViewModel: ObservableObject {
     public func startMonitoring() {
         performScan()
         pollTimer?.invalidate()
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.performScan()
             }
         }
+        RunLoop.main.add(timer, forMode: .common)
+        pollTimer = timer
     }
 
     private func performScan() {
@@ -94,6 +113,9 @@ public final class PetViewModel: ObservableObject {
     }
 
     private func applyScanResult(_ result: ScanResult) {
+        // Critical: Ignore transient SQLite/WAL contention so state never falsely drops to idle or completed
+        guard !result.isTransientFailure else { return }
+
         self.activeItems = result.activeItems
         self.liveMood = result.mood
 
@@ -103,21 +125,33 @@ public final class PetViewModel: ObservableObject {
         previousWaitingIds = currentWaitingIds
 
         if !newlyWaiting.isEmpty {
+            activeTrick = .none
+            trickProgress = 0
             playAlertChime()
             triggerHop()
         }
 
-        // Detect running -> idle completion celebration
+        // Track confirmed running conversations with 5-second continuous-idle completion debounce
         let currentRunningById = Dictionary(
             uniqueKeysWithValues: result.activeItems.filter { $0.isRunning }.map { ($0.id, $0.title) }
         )
-        if demoMoodOverride == nil && currentWaitingIds.isEmpty {
-            let finished = previousRunningById.keys.filter { currentRunningById[$0] == nil }
-            if let doneId = finished.first, let doneTitle = previousRunningById[doneId], showCompletedBubble {
-                showTemporaryCompletion(title: doneTitle)
+        for (id, title) in currentRunningById {
+            everConfirmedRunning[id] = title
+            missingTicksCount[id] = 0
+        }
+
+        let trackedIds = Array(everConfirmedRunning.keys)
+        for id in trackedIds where currentRunningById[id] == nil {
+            let nextMiss = (missingTicksCount[id] ?? 0) + 1
+            missingTicksCount[id] = nextMiss
+            if nextMiss >= 5 {
+                let doneTitle = everConfirmedRunning.removeValue(forKey: id) ?? "任务"
+                missingTicksCount.removeValue(forKey: id)
+                if demoMoodOverride == nil && currentWaitingIds.isEmpty && showCompletedBubble {
+                    showTemporaryCompletion(title: doneTitle)
+                }
             }
         }
-        previousRunningById = currentRunningById
 
         refreshDisplayMood()
     }
@@ -137,7 +171,7 @@ public final class PetViewModel: ObservableObject {
     private func showTemporaryCompletion(title: String) {
         completedWorkItem?.cancel()
         completedMoodOverride = .completed(title: title)
-        triggerHop()
+        triggerTrick(.happyWave)
         refreshDisplayMood()
 
         let item = DispatchWorkItem { [weak self] in
@@ -152,6 +186,8 @@ public final class PetViewModel: ObservableObject {
 
     public func triggerDemoAlert(duration: TimeInterval = 4.5) {
         demoWorkItem?.cancel()
+        activeTrick = .none
+        trickProgress = 0
         demoMoodOverride = .waitingAuth(
             headline: "🔔 授权提醒测试",
             title: "点击气泡可直达反重力",
@@ -170,6 +206,28 @@ public final class PetViewModel: ObservableObject {
         }
         demoWorkItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
+    }
+
+    public func triggerPlayfulTrick() {
+        guard !displayMood.isWaitingAuth else { return }
+        let choices: [RobotTrick] = [.spin360, .boostJump, .happyWave, .peekAround]
+        let pick = choices.randomElement() ?? .spin360
+        triggerTrick(pick)
+    }
+
+    public func triggerTrick(_ trick: RobotTrick) {
+        activeTrick = trick
+        trickElapsed = 0
+        trickProgress = 0
+        switch trick {
+        case .spin360: trickDuration = 0.95
+        case .peekAround: trickDuration = 2.0
+        case .boostJump: trickDuration = 0.85
+        case .happyWave: trickDuration = 1.6
+        case .sleepyDoze: trickDuration = 3.2
+        case .none: trickDuration = 0.1
+        }
+        nextTrickCountdown = Double.random(in: 8.0...13.0)
     }
 
     public func triggerHop() {
@@ -205,7 +263,7 @@ public final class PetViewModel: ObservableObject {
         case .waitingAuth:
             return "🤖⏸"
         case .working:
-            return "🤖"
+            return "🤖⚡"
         case .completed:
             return "🤖✓"
         case .idle:
@@ -215,16 +273,44 @@ public final class PetViewModel: ObservableObject {
 
     private func startAnimationTimer() {
         animTimer?.invalidate()
-        animTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 20.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in
+        let dt = 1.0 / 30.0
+        let timer = Timer(timeInterval: dt, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
                 guard let self = self else { return }
-                let speed = self.displayMood.isWaitingAuth ? 0.22 : 0.08
+                let speed = self.displayMood.isWaitingAuth ? 0.16 : 0.068
                 self.floatPhase += speed
-                if self.floatPhase > .pi * 200 {
+                if self.floatPhase > .pi * 400 {
                     self.floatPhase = 0
+                }
+
+                if case .idle = self.displayMood {
+                    self.idleDuration += dt
+                } else {
+                    self.idleDuration = 0
+                }
+
+                if self.activeTrick != .none {
+                    self.trickElapsed += dt
+                    let p = min(1.0, self.trickElapsed / max(0.05, self.trickDuration))
+                    self.trickProgress = p
+                    if p >= 1.0 {
+                        self.activeTrick = .none
+                        self.trickProgress = 0
+                    }
+                } else if !self.displayMood.isWaitingAuth {
+                    self.nextTrickCountdown -= dt
+                    if self.nextTrickCountdown <= 0 {
+                        var pool: [RobotTrick] = [.spin360, .peekAround, .boostJump, .happyWave]
+                        if self.idleDuration > 35.0 {
+                            pool.append(.sleepyDoze)
+                        }
+                        self.triggerTrick(pool.randomElement() ?? .spin360)
+                    }
                 }
             }
         }
+        RunLoop.main.add(timer, forMode: .common)
+        animTimer = timer
     }
 
     public func shutdown() {

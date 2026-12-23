@@ -57,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if self.viewModel.displayMood.isWaitingAuth || isBubbleArea {
                 self.viewModel.openAntigravity()
             } else {
-                self.viewModel.triggerHop()
+                self.viewModel.triggerPlayfulTrick()
             }
         }
         hosting.onRightClick = { [weak self] event in
@@ -72,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func panelSize(scale: Double) -> NSSize {
-        NSSize(width: round(310 * scale), height: round(340 * scale))
+        NSSize(width: round(310 * scale), height: round(356 * scale))
     }
 
     private func resizePanel(scale: Double) {
@@ -148,6 +148,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         previewItem.target = self
         menu.addItem(previewItem)
 
+        let trickItem = NSMenuItem(title: "✨ 逗一下小机器人", action: #selector(playTrick), keyEquivalent: "")
+        trickItem.target = self
+        menu.addItem(trickItem)
+
         let openItem = NSMenuItem(title: "🚀 打开 Antigravity", action: #selector(openAntigravity), keyEquivalent: "")
         openItem.target = self
         menu.addItem(openItem)
@@ -197,6 +201,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func previewAlert() {
         viewModel.triggerDemoAlert(duration: 4.5)
+    }
+
+    @objc private func playTrick() {
+        viewModel.triggerPlayfulTrick()
     }
 
     @objc private func openAntigravity() {

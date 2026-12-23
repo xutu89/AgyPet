@@ -38,7 +38,7 @@ private func insertStepBlob(dbPath: String, idx: Int, stepType: Int, status: Int
     sqlite3_bind_int(stmt, 2, Int32(stepType))
     sqlite3_bind_int(stmt, 3, Int32(status))
     let data = Data(payloadText.utf8)
-    data.withUnsafeBytes { rawPtr in
+    _ = data.withUnsafeBytes { rawPtr in
         sqlite3_bind_blob(stmt, 4, rawPtr.baseAddress, Int32(rawPtr.count), unsafeBitCast(-1, to: sqlite3_destructor_type.self))
     }
     sqlite3_step(stmt)
@@ -176,10 +176,24 @@ do {
           "got \(res.mood)")
 }
 
-// Test 8: Live read-only scan against real ~/.gemini/antigravity
+// Test 8: 10-tick Live WAL Stability Test against real ~/.gemini/antigravity
 do {
-    let live = AntigravityMonitor().scan()
-    check(true, "8. Live read-only scan completed cleanly (mood=\(live.mood), active=\(live.activeItems.count))")
+    let liveMon = AntigravityMonitor()
+    var failedTicks = 0
+    var idleTicks = 0
+    var lastMood: PetMood = .idle
+    var lastCount = 0
+    for _ in 0..<10 {
+        let live = liveMon.scan()
+        lastMood = live.mood
+        lastCount = live.activeItems.count
+        if live.isTransientFailure { failedTicks += 1 }
+        if live.mood == .idle || live.activeItems.isEmpty { idleTicks += 1 }
+        usleep(100_000)
+    }
+    check(failedTicks == 0 && idleTicks == 0,
+          "8. 10-tick live WAL scan has 0 transient errors and 0 false-idle drops (mood=\(lastMood), active=\(lastCount))",
+          "failedTicks=\(failedTicks) idleTicks=\(idleTicks)")
 }
 
 print("=== Summary: \(passed) passed, \(failed) failed ===")

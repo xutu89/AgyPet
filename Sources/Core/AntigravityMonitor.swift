@@ -55,10 +55,12 @@ public struct ConversationStatusItem: Sendable, Equatable, Identifiable {
 public struct ScanResult: Sendable, Equatable {
     public let mood: PetMood
     public let activeItems: [ConversationStatusItem]
+    public let isTransientFailure: Bool
 
-    public init(mood: PetMood, activeItems: [ConversationStatusItem]) {
+    public init(mood: PetMood, activeItems: [ConversationStatusItem], isTransientFailure: Bool = false) {
         self.mood = mood
         self.activeItems = activeItems
+        self.isTransientFailure = isTransientFailure
     }
 }
 
@@ -88,14 +90,16 @@ public final class AntigravityMonitor: @unchecked Sendable {
 
     public func scan(now: Date = Date()) -> ScanResult {
         let summaryPath = antigravityDir.appendingPathComponent("conversation_summaries.db").path
-        guard FileManager.default.fileExists(atPath: summaryPath),
-              let sumDb = openReadOnly(dbPath: summaryPath) else {
-            return ScanResult(mood: .idle, activeItems: [])
+        guard FileManager.default.fileExists(atPath: summaryPath) else {
+            return ScanResult(mood: .idle, activeItems: [], isTransientFailure: false)
+        }
+        guard let sumDb = openReadOnly(dbPath: summaryPath) else {
+            return ScanResult(mood: .idle, activeItems: [], isTransientFailure: true)
         }
         defer { sqlite3_close(sumDb) }
 
         // 1. Collect all active rows (no LIMIT) + top 10 most recently modified rows
-        let activeRows = querySummaryRows(
+        guard let activeRows = querySummaryRows(
             db: sumDb,
             sql: """
             SELECT conversation_id, title, preview, parent_conversation_id, status, not_fully_idle
@@ -103,8 +107,7 @@ public final class AntigravityMonitor: @unchecked Sendable {
             WHERE status != 'CASCADE_RUN_STATUS_IDLE' OR not_fully_idle != 0
             ORDER BY last_modified_time DESC;
             """
-        )
-        let recentRows = querySummaryRows(
+        ), let recentRows = querySummaryRows(
             db: sumDb,
             sql: """
             SELECT conversation_id, title, preview, parent_conversation_id, status, not_fully_idle
@@ -112,7 +115,9 @@ public final class AntigravityMonitor: @unchecked Sendable {
             ORDER BY last_modified_time DESC
             LIMIT 10;
             """
-        )
+        ) else {
+            return ScanResult(mood: .idle, activeItems: [], isTransientFailure: true)
+        }
 
         var rowCache: [String: SummaryRow] = [:]
         var candidates: [SummaryRow] = []
@@ -287,12 +292,12 @@ public final class AntigravityMonitor: @unchecked Sendable {
                 || ((status == Self.pendingStepStatusCode || status == Self.queuedStepStatusCode) && permLen > 0)
             guard isPotentiallyWaiting else { continue }
 
-            let snippet = extractPrintableSnippet(stmt: prepared, col: 4, maxBytes: 4096)
+            let (toolName, argsSnippet) = extractToolNameAndArgs(stmt: prepared, col: 4, maxBytes: 4096)
 
             // Rule A: Explicit WAITING (status=9) or populated permissions blob -> immediate trigger
             if status == Self.waitingStepStatusCode
                 || ((status == Self.pendingStepStatusCode || status == Self.runningStepStatusCode || status == Self.queuedStepStatusCode) && permLen > 0) {
-                return explicitWaitingHeadline(for: snippet)
+                return explicitWaitingHeadline(for: toolName)
             }
 
             // Rule B: In-flight interactive tool calls that remain status=2 while waiting for user Submit
@@ -313,15 +318,15 @@ public final class AntigravityMonitor: @unchecked Sendable {
                 let inMemorySeconds = max(0, now.timeIntervalSince(firstSeen))
                 let stalledSeconds = max(inMemorySeconds, fileIdleSeconds)
 
-                if snippet.contains("ask_question") {
+                if toolName == "ask_question" {
                     return "💬 AI 提了个问题等你选"
                 }
 
-                if snippet.contains("webview_browser") {
-                    let isUploadCall = snippet.contains("setInputFiles")
-                        || snippet.contains("setFiles")
-                        || snippet.contains("filechooser")
-                        || snippet.contains("browser_sandbox/uploads")
+                if toolName == "webview_browser" {
+                    let isUploadCall = argsSnippet.contains("setInputFiles")
+                        || argsSnippet.contains("setFiles")
+                        || argsSnippet.contains("filechooser")
+                        || argsSnippet.contains("browser_sandbox/uploads")
                     if isUploadCall && stalledSeconds >= 4.0 {
                         return "📤 等你点 Submit 传文件"
                     }
@@ -334,35 +339,76 @@ public final class AntigravityMonitor: @unchecked Sendable {
         return nil
     }
 
-    private func explicitWaitingHeadline(for snippet: String) -> String {
-        if snippet.contains("run_command") {
+    private func explicitWaitingHeadline(for toolName: String) -> String {
+        switch toolName {
+        case "run_command":
             return "🔒 终端命令等你点允许"
-        }
-        if snippet.contains("ask_question") {
+        case "ask_question":
             return "💬 AI 提了个问题等你选"
-        }
-        if snippet.contains("webview_browser") {
+        case "webview_browser":
             return "🌐 浏览器等你点确认"
+        default:
+            return "⏸ 有操作等你授权确认"
         }
-        return "⏸ 有操作等你授权确认"
     }
 
-    private func extractPrintableSnippet(stmt: OpaquePointer, col: Int32, maxBytes: Int) -> String {
+    private func extractToolNameAndArgs(stmt: OpaquePointer, col: Int32, maxBytes: Int) -> (String, String) {
         let totalBytes = Int(sqlite3_column_bytes(stmt, col))
-        guard totalBytes > 0, let rawPtr = sqlite3_column_blob(stmt, col) else { return "" }
+        guard totalBytes > 0, let rawPtr = sqlite3_column_blob(stmt, col) else { return ("", "") }
         let count = min(totalBytes, maxBytes)
         let bytes = rawPtr.assumingMemoryBound(to: UInt8.self)
+
+        // Exact protobuf format: "call_<digits>" followed by 0x12 <len> <tool_name> 0x1a <json_args>
+        var toolName = ""
+        let prefix: [UInt8] = Array("call_".utf8)
+        let searchLimit = min(count, 256)
+        if searchLimit > prefix.count + 4 {
+            for i in 0..<(searchLimit - prefix.count - 3) {
+                var matched = true
+                for k in 0..<prefix.count {
+                    if bytes[i + k] != prefix[k] { matched = false; break }
+                }
+                guard matched else { continue }
+                var j = i + prefix.count
+                while j < searchLimit && bytes[j] >= 48 && bytes[j] <= 57 { j += 1 }
+                guard j < searchLimit - 2 else { continue }
+                if bytes[j] == 0x12 {
+                    let nameLen = Int(bytes[j + 1])
+                    let start = j + 2
+                    let end = start + nameLen
+                    if nameLen > 0 && nameLen < 64 && end <= count {
+                        let slice = (start..<end).map { bytes[$0] }
+                        if let name = String(bytes: slice, encoding: .ascii),
+                           name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) {
+                            toolName = name
+                            break
+                        }
+                    }
+                }
+            }
+        }
+
+        // Convert printable ASCII slice for argument inspection
         var chars: [UInt8] = []
         chars.reserveCapacity(count)
         for i in 0..<count {
             let b = bytes[i]
-            if b >= 32 && b < 127 {
-                chars.append(b)
-            } else {
-                chars.append(32) // space separator
+            chars.append((b >= 32 && b < 127) ? b : 32)
+        }
+        let printable = String(bytes: chars, encoding: .ascii) ?? ""
+
+        // Fallback for synthetic plain-text test blobs like "call_4 ask_question ..."
+        if toolName.isEmpty {
+            let tokens = printable.split(whereSeparator: { $0 == " " })
+            if let callIdx = tokens.firstIndex(where: { $0.hasPrefix("call_") }),
+               callIdx + 1 < tokens.count {
+                let candidate = String(tokens[callIdx + 1])
+                if candidate.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) {
+                    toolName = candidate
+                }
             }
         }
-        return String(bytes: chars, encoding: .ascii) ?? ""
+        return (toolName, printable)
     }
 
     private func latestWriteDate(convId: String) -> Date? {
@@ -381,33 +427,44 @@ public final class AntigravityMonitor: @unchecked Sendable {
 
     private func openReadOnly(dbPath: String) -> OpaquePointer? {
         var db: OpaquePointer?
-        let escaped = dbPath.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? dbPath
-        let uri = "file:\(escaped)?mode=ro"
-        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_NOMUTEX
-        let rc = sqlite3_open_v2(uri, &db, flags, nil)
+        // WAL mode requires READWRITE fd for -shm mmap read-locks; PRAGMA query_only=ON enforces strict engine-level read-only safety.
+        var rc = sqlite3_open_v2(dbPath, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOMUTEX, nil)
+        if rc != SQLITE_OK {
+            if let db = db { sqlite3_close(db) }
+            db = nil
+            rc = sqlite3_open_v2(dbPath, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX, nil)
+        }
         guard rc == SQLITE_OK, let opened = db else {
             if let db = db { sqlite3_close(db) }
             return nil
         }
-        sqlite3_busy_timeout(opened, 100)
+        sqlite3_busy_timeout(opened, 250)
+        sqlite3_exec(opened, "PRAGMA query_only = ON;", nil, nil, nil)
         return opened
     }
 
-    private func querySummaryRows(db: OpaquePointer, sql: String) -> [SummaryRow] {
+    private func querySummaryRows(db: OpaquePointer, sql: String) -> [SummaryRow]? {
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let prepared = stmt else {
-            return []
+            return nil
         }
         defer { sqlite3_finalize(prepared) }
 
         var rows: [SummaryRow] = []
-        while sqlite3_step(prepared) == SQLITE_ROW {
-            let row = readSummaryRow(prepared)
-            if !row.id.isEmpty {
-                rows.append(row)
+        while true {
+            let stepRc = sqlite3_step(prepared)
+            if stepRc == SQLITE_ROW {
+                let row = readSummaryRow(prepared)
+                if !row.id.isEmpty {
+                    rows.append(row)
+                }
+            } else if stepRc == SQLITE_DONE {
+                return rows
+            } else {
+                // Transient SQLITE_BUSY / SQLITE_LOCKED / SQLITE_CANTOPEN
+                return nil
             }
         }
-        return rows
     }
 
     private func lookupSummaryRow(db: OpaquePointer, id: String, cache: inout [String: SummaryRow]) -> SummaryRow? {
