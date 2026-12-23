@@ -238,7 +238,7 @@ private func renderQA(idlePath: String, alertPath: String, outPath: String) {
     let nsCtx = NSGraphicsContext(cgContext: ctx, flipped: false)
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = nsCtx
-    let text = "⏸ AI 等你授权: Finding My T" as NSString
+    let text = "📤 等你点 Submit 传文件" as NSString
     let attrs: [NSAttributedString.Key: Any] = [
         .font: NSFont.systemFont(ofSize: 29, weight: .bold),
         .foregroundColor: NSColor.white

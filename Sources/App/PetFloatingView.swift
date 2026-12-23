@@ -1,6 +1,17 @@
 import SwiftUI
 import AppKit
 
+private struct SpeechPointerTriangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
+
 public struct PetFloatingView: View {
     @ObservedObject var viewModel: PetViewModel
 
@@ -30,13 +41,13 @@ public struct PetFloatingView: View {
     public var body: some View {
         let scale = CGFloat(viewModel.petScale)
         VStack(spacing: 4 * scale) {
-            // Top Speech Pill Area (fixed reserved height so pet never jumps when pill toggles)
+            // Top Smart Speech Bubble Area (reserved height prevents jumping)
             ZStack(alignment: .bottom) {
                 bubbleView(scale: scale)
             }
-            .frame(height: 54 * scale, alignment: .bottom)
+            .frame(height: 74 * scale, alignment: .bottom)
 
-            // Chibi Anime Catgirl Sprite
+            // Mag-Lev Mini Robot Sprite
             Group {
                 if let img = (isAlertPose ? (viewModel.alertImage ?? viewModel.idleImage) : (viewModel.idleImage ?? viewModel.alertImage)) {
                     Image(nsImage: img)
@@ -55,16 +66,20 @@ public struct PetFloatingView: View {
         }
         .padding(.horizontal, 12 * scale)
         .padding(.bottom, 10 * scale)
-        .frame(width: 292 * scale, height: 320 * scale, alignment: .bottom)
+        .frame(width: 310 * scale, height: 340 * scale, alignment: .bottom)
         .background(Color.clear)
     }
 
     @ViewBuilder
     private func bubbleView(scale: CGFloat) -> some View {
         switch viewModel.displayMood {
-        case .waitingAuth(let title, let extraCount, _):
-            let extra = extraCount > 0 ? " (+\(extraCount))" : ""
-            orangeAlertPill(text: "⏸ AI 等你授权: \(PetMood.truncate(title, maxChars: 14))\(extra)", scale: scale)
+        case .waitingAuth(let headline, let title, let extraCount, _):
+            let extra = extraCount > 0 ? " +\(extraCount)" : ""
+            let isDemo = title.contains("点击气泡")
+            let subline = isDemo
+                ? "\(title)"
+                : "来自「\(PetMood.truncate(title, maxChars: 12))」\(extra) · 点我处理"
+            twoLineOrangeAlertCard(headline: headline, subline: subline, scale: scale)
 
         case .completed(let title):
             if viewModel.showCompletedBubble {
@@ -89,28 +104,42 @@ public struct PetFloatingView: View {
         }
     }
 
-    private func orangeAlertPill(text: String, scale: CGFloat) -> some View {
-        let fontSize: CGFloat = 13.0 * scale
+    private func twoLineOrangeAlertCard(headline: String, subline: String, scale: CGFloat) -> some View {
+        let headSize: CGFloat = 13.0 * scale
+        let subSize: CGFloat = 10.5 * scale
         let padH: CGFloat = 15.0 * scale
-        let padV: CGFloat = 8.0 * scale
+        let padV: CGFloat = 9.0 * scale
+        let corner: CGFloat = 16.0 * scale
         let shadowR: CGFloat = 10.0 * scale
         let shadowY: CGFloat = 4.0 * scale
         let bobY: CGFloat = CGFloat(sin(viewModel.floatPhase * 1.15)) * 2.0 * scale
-        let topColor = Color(red: 1.0, green: 0.65, blue: 0.14)
+        let topColor = Color(red: 1.0, green: 0.62, blue: 0.11)
         let botColor = Color(red: 0.92, green: 0.34, blue: 0.05)
         let grad = LinearGradient(colors: [topColor, botColor], startPoint: .top, endPoint: .bottom)
-        let glow = Color(red: 0.95, green: 0.42, blue: 0.08).opacity(0.45)
+        let glow = Color(red: 0.95, green: 0.42, blue: 0.08).opacity(0.48)
 
-        return Text(text)
-            .font(.system(size: fontSize, weight: .bold))
-            .foregroundColor(.white)
-            .lineLimit(1)
+        return VStack(spacing: 0) {
+            VStack(spacing: 2 * scale) {
+                Text(headline)
+                    .font(.system(size: headSize, weight: .heavy))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                Text(subline)
+                    .font(.system(size: subSize, weight: .semibold))
+                    .foregroundColor(Color.white.opacity(0.92))
+                    .lineLimit(1)
+            }
             .padding(.horizontal, padH)
             .padding(.vertical, padV)
-            .background(Capsule().fill(grad))
-            .overlay(Capsule().stroke(Color.white.opacity(0.45), lineWidth: 1))
-            .shadow(color: glow, radius: shadowR, x: 0, y: shadowY)
-            .offset(y: bobY)
+            .background(RoundedRectangle(cornerRadius: corner).fill(grad))
+            .overlay(RoundedRectangle(cornerRadius: corner).stroke(Color.white.opacity(0.45), lineWidth: 1))
+
+            SpeechPointerTriangle()
+                .fill(botColor)
+                .frame(width: 14 * scale, height: 7 * scale)
+        }
+        .shadow(color: glow, radius: shadowR, x: 0, y: shadowY)
+        .offset(y: bobY)
     }
 
     private func emeraldDonePill(text: String, scale: CGFloat) -> some View {

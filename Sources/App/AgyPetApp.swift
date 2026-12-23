@@ -20,13 +20,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewModel.onScaleChanged = { [weak self] newScale in
             self?.resizePanel(scale: newScale)
         }
-
-        // Brief friendly greeting preview on first launch if requested via --demo-once
-        if CommandLine.arguments.contains("--demo-once") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                self?.viewModel.triggerDemoAlert(duration: 6.0)
-            }
-        }
     }
 
     private func setupMenuBar() {
@@ -60,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         hosting.onClick = { [weak self] localPoint in
             guard let self = self else { return }
-            let isBubbleArea = localPoint.y > (hosting.bounds.height - 80 * CGFloat(self.viewModel.petScale))
+            let isBubbleArea = localPoint.y > (hosting.bounds.height - 96 * CGFloat(self.viewModel.petScale))
             if self.viewModel.displayMood.isWaitingAuth || isBubbleArea {
                 self.viewModel.openAntigravity()
             } else {
@@ -79,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func panelSize(scale: Double) -> NSSize {
-        NSSize(width: round(292 * scale), height: round(320 * scale))
+        NSSize(width: round(310 * scale), height: round(340 * scale))
     }
 
     private func resizePanel(scale: Double) {
@@ -125,8 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Header status
         let statusTitle: String
         switch viewModel.displayMood {
-        case .waitingAuth(let title, let extra, _):
-            statusTitle = "⏸ 等待授权: \(title)" + (extra > 0 ? " (+\(extra))" : "")
+        case .waitingAuth(let headline, let title, let extra, _):
+            statusTitle = "\(headline): \(title)" + (extra > 0 ? " (+\(extra))" : "")
         case .working(let title, let count):
             statusTitle = "⚡ 运行中 (\(count)): \(title)"
         case .completed(let title):
@@ -151,7 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
-        let previewItem = NSMenuItem(title: "🧡 预览「AI 等你授权」提醒", action: #selector(previewAlert), keyEquivalent: "")
+        let previewItem = NSMenuItem(title: "🧡 测试授权提醒效果", action: #selector(previewAlert), keyEquivalent: "")
         previewItem.target = self
         menu.addItem(previewItem)
 
@@ -203,7 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func previewAlert() {
-        viewModel.triggerDemoAlert(duration: 6.5)
+        viewModel.triggerDemoAlert(duration: 4.5)
     }
 
     @objc private func openAntigravity() {

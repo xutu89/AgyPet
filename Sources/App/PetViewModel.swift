@@ -150,9 +150,14 @@ public final class PetViewModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 5.0, execute: item)
     }
 
-    public func triggerDemoAlert(duration: TimeInterval = 6.5) {
+    public func triggerDemoAlert(duration: TimeInterval = 4.5) {
         demoWorkItem?.cancel()
-        demoMoodOverride = .waitingAuth(title: "Finding My T", extraCount: 0, conversationId: "demo")
+        demoMoodOverride = .waitingAuth(
+            headline: "🔔 授权提醒测试",
+            title: "点击气泡可直达反重力",
+            extraCount: 0,
+            conversationId: "demo"
+        )
         refreshDisplayMood()
         playAlertChime()
         triggerHop()

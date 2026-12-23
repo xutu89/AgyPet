@@ -28,6 +28,27 @@ private func execSQL(_ dbPath: String, _ sql: String) {
     }
 }
 
+private func insertStepBlob(dbPath: String, idx: Int, stepType: Int, status: Int, payloadText: String) {
+    var db: OpaquePointer?
+    guard sqlite3_open(dbPath, &db) == SQLITE_OK, let db = db else { fatalError("open failed") }
+    defer { sqlite3_close(db) }
+    var stmt: OpaquePointer?
+    sqlite3_prepare_v2(db, "INSERT INTO steps (idx, step_type, status, permissions, step_payload) VALUES (?, ?, ?, NULL, ?);", -1, &stmt, nil)
+    sqlite3_bind_int(stmt, 1, Int32(idx))
+    sqlite3_bind_int(stmt, 2, Int32(stepType))
+    sqlite3_bind_int(stmt, 3, Int32(status))
+    let data = Data(payloadText.utf8)
+    data.withUnsafeBytes { rawPtr in
+        sqlite3_bind_blob(stmt, 4, rawPtr.baseAddress, Int32(rawPtr.count), unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+    }
+    sqlite3_step(stmt)
+    sqlite3_finalize(stmt)
+}
+
+private func setFileMtime(path: String, date: Date) {
+    try? FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: path)
+}
+
 private func makeMockDir() -> URL {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("agypet-test-\(UUID().uuidString)")
     try! FileManager.default.createDirectory(at: dir.appendingPathComponent("conversations"), withIntermediateDirectories: true)
@@ -52,80 +73,113 @@ private func insertSummary(dir: URL, id: String, title: String, preview: String 
     execSQL(sumPath, sql)
 }
 
-private func insertSteps(dir: URL, id: String, statuses: [Int]) {
+private func createStepsTable(dir: URL, id: String) -> String {
     let p = dir.appendingPathComponent("conversations/\(id).db").path
-    execSQL(p, "CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER);")
-    for (i, st) in statuses.enumerated() {
-        execSQL(p, "INSERT INTO steps VALUES (\(i), 132, \(st));")
-    }
+    execSQL(p, "CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, permissions BLOB, step_payload BLOB);")
+    return p
 }
 
-print("=== AgyPet AntigravityMonitor Tests ===")
+print("=== AgyPet AntigravityMonitor Tests (8 Cases) ===")
+
+let baseNow = Date()
 
 // Test 1: All idle -> .idle
 do {
     let dir = makeMockDir()
     defer { try? FileManager.default.removeItem(at: dir) }
-    insertSummary(dir: dir, id: "c1", title: "Done Chat", status: "CASCADE_RUN_STATUS_IDLE", notIdle: 0, time: "2026-12-24T10:00:00Z")
-    insertSteps(dir: dir, id: "c1", statuses: [3, 3, 3])
-    let res = AntigravityMonitor(antigravityDir: dir).scan()
-    check(res.mood == .idle, "Idle summary returns .idle", "got \(res.mood)")
+    insertSummary(dir: dir, id: "c1", title: "已完工对话", status: "CASCADE_RUN_STATUS_IDLE", notIdle: 0, time: "2026-12-24T10:00:00Z")
+    let p = createStepsTable(dir: dir, id: "c1")
+    insertStepBlob(dbPath: p, idx: 0, stepType: 132, status: 3, payloadText: "run_command done")
+    let res = AntigravityMonitor(antigravityDir: dir).scan(now: baseNow)
+    check(res.mood == .idle, "1. Idle summary returns .idle", "got \(res.mood)")
 }
 
-// Test 2: Running with RUNNING (2) and GENERATING (8) -> .working (NO false auth alert!)
+// Test 2: Long-running run_command (status=2, mtime 60s old) -> .working (NO false alarm on builds!)
 do {
     let dir = makeMockDir()
     defer { try? FileManager.default.removeItem(at: dir) }
-    insertSummary(dir: dir, id: "c2", title: "Build App", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:05:00Z")
-    insertSteps(dir: dir, id: "c2", statuses: [3, 2, 8])
-    let res = AntigravityMonitor(antigravityDir: dir).scan()
-    check(res.mood == .working(title: "Build App", count: 1), "Running steps (2/8) return .working without false auth alert", "got \(res.mood)")
+    insertSummary(dir: dir, id: "c2", title: "打包项目", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:05:00Z")
+    let p = createStepsTable(dir: dir, id: "c2")
+    insertStepBlob(dbPath: p, idx: 1, stepType: 132, status: 2, payloadText: "call_1 run_command ./gradlew assembleRelease")
+    setFileMtime(path: p, date: baseNow.addingTimeInterval(-60))
+    let res = AntigravityMonitor(antigravityDir: dir).scan(now: baseNow)
+    check(res.mood == .working(title: "打包项目", count: 1), "2. Long-running run_command (60s) stays .working without false alarm", "got \(res.mood)")
 }
 
-// Test 3: Step status 9 (CORTEX_STEP_STATUS_WAITING) -> .waitingAuth
+// Test 3: Fast webview_browser step (status=2, mtime 5s old, no upload) -> .working
 do {
     let dir = makeMockDir()
     defer { try? FileManager.default.removeItem(at: dir) }
-    insertSummary(dir: dir, id: "c3", title: "Finding My T", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:10:00Z")
-    insertSteps(dir: dir, id: "c3", statuses: [3, 3, 9])
-    let res = AntigravityMonitor(antigravityDir: dir).scan()
-    check(res.mood == .waitingAuth(title: "Finding My T", extraCount: 0, conversationId: "c3"),
-          "Step status=9 returns .waitingAuth with exact title",
+    insertSummary(dir: dir, id: "c3", title: "浏览网页", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:06:00Z")
+    let p = createStepsTable(dir: dir, id: "c3")
+    insertStepBlob(dbPath: p, idx: 2, stepType: 132, status: 2, payloadText: "call_2 webview_browser click button")
+    setFileMtime(path: p, date: baseNow.addingTimeInterval(-5))
+    let res = AntigravityMonitor(antigravityDir: dir).scan(now: baseNow)
+    check(res.mood == .working(title: "浏览网页", count: 1), "3. Fast webview_browser step (5s) stays .working", "got \(res.mood)")
+}
+
+// Test 4: Explicit WAITING (status=9) run_command -> instant .waitingAuth
+do {
+    let dir = makeMockDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    insertSummary(dir: dir, id: "c4", title: "部署脚本", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:08:00Z")
+    let p = createStepsTable(dir: dir, id: "c4")
+    insertStepBlob(dbPath: p, idx: 3, stepType: 132, status: 9, payloadText: "call_3 run_command npm publish")
+    let res = AntigravityMonitor(antigravityDir: dir).scan(now: baseNow)
+    check(res.mood == .waitingAuth(headline: "🔒 终端命令等你点允许", title: "部署脚本", extraCount: 0, conversationId: "c4"),
+          "4. Explicit status=9 run_command triggers lock headline immediately",
           "got \(res.mood)")
 }
 
-// Test 4: Child subagent waiting resolves parent root title
+// Test 5: Active ask_question (status=2) -> instant .waitingAuth
 do {
     let dir = makeMockDir()
     defer { try? FileManager.default.removeItem(at: dir) }
-    insertSummary(dir: dir, id: "root", title: "闲鱼掘金技巧分享", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:12:00Z")
-    insertSummary(dir: dir, id: "child", title: "", parentId: "root", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:13:00Z")
-    insertSteps(dir: dir, id: "root", statuses: [3, 2])
-    insertSteps(dir: dir, id: "child", statuses: [3, 9])
-    let res = AntigravityMonitor(antigravityDir: dir).scan()
-    check(res.mood == .waitingAuth(title: "闲鱼掘金技巧分享", extraCount: 0, conversationId: "root"),
-          "Child subagent status=9 resolves parent conversation title",
+    insertSummary(dir: dir, id: "c5", title: "选方案对话", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:09:00Z")
+    let p = createStepsTable(dir: dir, id: "c5")
+    insertStepBlob(dbPath: p, idx: 4, stepType: 132, status: 2, payloadText: "call_4 ask_question choose option")
+    let res = AntigravityMonitor(antigravityDir: dir).scan(now: baseNow)
+    check(res.mood == .waitingAuth(headline: "💬 AI 提了个问题等你选", title: "选方案对话", extraCount: 0, conversationId: "c5"),
+          "5. Active ask_question (status=2) triggers question headline immediately",
           "got \(res.mood)")
 }
 
-// Test 5: Multiple waiting root conversations report extraCount == 1
+// Test 6: Exact Xianyu reproduction! Parent IDLE (nfi=1) + child browser subagent running setInputFiles (6s stalled)
 do {
     let dir = makeMockDir()
     defer { try? FileManager.default.removeItem(at: dir) }
-    insertSummary(dir: dir, id: "a", title: "First Wait", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:20:00Z")
-    insertSummary(dir: dir, id: "b", title: "Second Wait", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:19:00Z")
-    insertSteps(dir: dir, id: "a", statuses: [9])
-    insertSteps(dir: dir, id: "b", statuses: [9])
-    let res = AntigravityMonitor(antigravityDir: dir).scan()
-    check(res.mood == .waitingAuth(title: "First Wait", extraCount: 1, conversationId: "a"),
-          "Multiple waiting conversations report extraCount=1",
+    insertSummary(dir: dir, id: "root-xy", title: "闲鱼掘金技巧分享", status: "CASCADE_RUN_STATUS_IDLE", notIdle: 1, time: "2026-12-24T10:12:00Z")
+    insertSummary(dir: dir, id: "sub-browser", title: "", parentId: "root-xy", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:13:00Z")
+    let rp = createStepsTable(dir: dir, id: "root-xy")
+    insertStepBlob(dbPath: rp, idx: 1, stepType: 15, status: 3, payloadText: "waiting on subagent")
+    let sp = createStepsTable(dir: dir, id: "sub-browser")
+    insertStepBlob(dbPath: sp, idx: 10, stepType: 132, status: 2, payloadText: "call_9 webview_browser await input.setInputFiles(['p06_1.png'])")
+    setFileMtime(path: sp, date: baseNow.addingTimeInterval(-6))
+    let res = AntigravityMonitor(antigravityDir: dir).scan(now: baseNow)
+    check(res.mood == .waitingAuth(headline: "📤 等你点 Submit 传文件", title: "闲鱼掘金技巧分享", extraCount: 0, conversationId: "root-xy"),
+          "6. Xianyu browser setInputFiles stalled 6s triggers Submit upload alert with parent title",
           "got \(res.mood)")
 }
 
-// Test 6: Live read-only scan against real local ~/.gemini/antigravity
+// Test 7: Generic stalled webview_browser (>=20s) -> browser approval alert with parent title
+do {
+    let dir = makeMockDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    insertSummary(dir: dir, id: "root-xy2", title: "闲鱼掘金技巧分享", status: "CASCADE_RUN_STATUS_IDLE", notIdle: 1, time: "2026-12-24T10:14:00Z")
+    insertSummary(dir: dir, id: "sub-browser2", title: "", parentId: "root-xy2", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:15:00Z")
+    let sp = createStepsTable(dir: dir, id: "sub-browser2")
+    insertStepBlob(dbPath: sp, idx: 12, stepType: 132, status: 2, payloadText: "call_12 webview_browser navigate https://seller.goofish.com")
+    setFileMtime(path: sp, date: baseNow.addingTimeInterval(-25))
+    let res = AntigravityMonitor(antigravityDir: dir).scan(now: baseNow)
+    check(res.mood == .waitingAuth(headline: "🌐 浏览器子代理等你放行", title: "闲鱼掘金技巧分享", extraCount: 0, conversationId: "root-xy2"),
+          "7. Stalled generic webview_browser (25s) triggers browser alert with parent title",
+          "got \(res.mood)")
+}
+
+// Test 8: Live read-only scan against real ~/.gemini/antigravity
 do {
     let live = AntigravityMonitor().scan()
-    check(true, "Live read-only scan completed cleanly (mood=\(live.mood), active=\(live.activeItems.count))")
+    check(true, "8. Live read-only scan completed cleanly (mood=\(live.mood), active=\(live.activeItems.count))")
 }
 
 print("=== Summary: \(passed) passed, \(failed) failed ===")

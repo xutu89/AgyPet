@@ -4,8 +4,8 @@
 
 ## 核心特点
 - **无边框透明悬浮**：常驻桌面角落（`LSUIElement`，不占 Dock 栏），支持鼠标任意拖拽并记住位置。
-- **只读精准监测 Antigravity**：每秒以 `SQLITE_OPEN_READONLY` 只读扫描本机 `~/.gemini/antigravity/conversation_summaries.db` 与活跃对话轨迹 `conversations/<id>.db`，精确识别 `CORTEX_STEP_STATUS_WAITING (status = 9)` 等待授权状态（含子代理自动归并父对话标题），零侵入、零联网。
-- **醒目橙色授权提醒**：有任务等你点允许时，头顶弹出亮橙渐变胶囊 **`⏸ AI 等你授权: <对话标题>`**，磁悬浮小机器人眼睛切为亮橙色 `!` 提醒并举起小机械臂招手 + 轻柔提示音，点气泡直接唤起 `/Applications/Antigravity.app`。
+- **多场景智能监测 Antigravity**：每秒以 `SQLITE_OPEN_READONLY` 只读扫描本机 `~/.gemini/antigravity/`，不仅捕获标准 `CORTEX_STEP_STATUS_WAITING (status = 9)` 授权拦截，还覆盖 **`ask_question` 选项提问**、`webview_browser` **`setInputFiles` 文件上传待点 `Submit`（停顿 ≥4s）** 以及 **浏览器子代理卡住等待放行（停顿 ≥20s）**，子代理自动归并回父对话标题，零联网、零侵入。
+- **双行智能全息提醒气泡**：亮橙渐变双行卡片 + 向下三角指针 `▾`，第一行直说待办动作（如 `📤 等你点 Submit 传文件`、`🔒 终端命令等你点允许`、`💬 AI 提了个问题等你选`），第二行标注来源对话标题，点击直达 `/Applications/Antigravity.app`。
 - **菜单栏与右键菜单**：支持预览授权提醒、查看活跃对话、开关提示音/运行中气泡/完成气泡、调整桌宠大小（`0.82x` / `1.0x` / `1.22x`）以及一键回到右下角。
 
 ## 目录结构
