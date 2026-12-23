@@ -72,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func panelSize(scale: Double) -> NSSize {
-        NSSize(width: round(216 * scale), height: round(204 * scale))
+        NSSize(width: round(228 * scale), height: round(226 * scale))
     }
 
     private func resizePanel(scale: Double) {
@@ -148,9 +148,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         previewItem.target = self
         menu.addItem(previewItem)
 
-        let trickItem = NSMenuItem(title: "✨ 逗一下小机器人", action: #selector(playTrick), keyEquivalent: "")
-        trickItem.target = self
-        menu.addItem(trickItem)
+        let flipItem = NSMenuItem(title: "🤸 翻个跟头！", action: #selector(doSomersault), keyEquivalent: "")
+        flipItem.target = self
+        menu.addItem(flipItem)
+
+        let greetItem = NSMenuItem(title: "💝 跟我打个招呼 / 夸夸我", action: #selector(doGreet), keyEquivalent: "")
+        greetItem.target = self
+        menu.addItem(greetItem)
 
         let openItem = NSMenuItem(title: "🚀 打开 Antigravity", action: #selector(openAntigravity), keyEquivalent: "")
         openItem.target = self
@@ -172,6 +176,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         doneItem.state = viewModel.showCompletedBubble ? .on : .off
         doneItem.target = self
         menu.addItem(doneItem)
+
+        let chatItem = NSMenuItem(title: "日常暖心问候气泡", action: #selector(toggleEmotionalChat), keyEquivalent: "")
+        chatItem.state = viewModel.emotionalChatEnabled ? .on : .off
+        chatItem.target = self
+        menu.addItem(chatItem)
 
         // Size submenu
         let sizeMenu = NSMenu()
@@ -203,8 +212,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewModel.triggerDemoAlert(duration: 4.5)
     }
 
-    @objc private func playTrick() {
-        viewModel.triggerPlayfulTrick()
+    @objc private func doSomersault() {
+        viewModel.performSomersaultNow()
+    }
+
+    @objc private func doGreet() {
+        viewModel.greetUserNow()
+    }
+
+    @objc private func toggleEmotionalChat() {
+        viewModel.emotionalChatEnabled.toggle()
     }
 
     @objc private func openAntigravity() {

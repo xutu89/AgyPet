@@ -20,7 +20,9 @@ public struct PetFloatingView: View {
     }
 
     private var isAlertPose: Bool {
-        if viewModel.activeTrick == .happyWave { return true }
+        if viewModel.activeTrick == .happyWave || viewModel.activeTrick == .sendLove || viewModel.activeTrick == .happyDance {
+            return true
+        }
         switch viewModel.displayMood {
         case .waitingAuth, .completed:
             return true
@@ -51,30 +53,51 @@ public struct PetFloatingView: View {
         let phase = viewModel.floatPhase
         let baseAmp: CGFloat = viewModel.displayMood.isWaitingAuth ? 4.5 : 3.5
         let base = CGFloat(sin(phase)) * baseAmp + viewModel.hopOffset * 0.55
-        if viewModel.activeTrick == .boostJump {
-            let p = viewModel.trickProgress
-            return base - CGFloat(sin(p * .pi)) * 12.0
+        let p = viewModel.trickProgress
+        switch viewModel.activeTrick {
+        case .backflip, .frontflip:
+            return base - CGFloat(sin(p * .pi)) * 22.0
+        case .happyDance:
+            return base - CGFloat(abs(sin(p * 2.0 * .pi))) * 13.0
+        case .sendLove:
+            return base - CGFloat(sin(p * .pi)) * 9.0
+        default:
+            return base
         }
-        return base
     }
 
     private var hoverX: CGFloat {
         let phase = viewModel.floatPhase
         let base = CGFloat(sin(phase * 0.5)) * 2.8
-        if viewModel.activeTrick == .peekAround {
-            let p = viewModel.trickProgress
-            return base + CGFloat(sin(p * 2.0 * .pi)) * 9.0
+        let p = viewModel.trickProgress
+        switch viewModel.activeTrick {
+        case .peekAround:
+            return base + CGFloat(sin(p * 2.0 * .pi)) * 9.5
+        case .happyDance:
+            return base + CGFloat(sin(p * 2.0 * .pi)) * 10.0
+        default:
+            return base
         }
-        return base
     }
 
     private var tiltAngle: Angle {
         let base = sin(viewModel.floatPhase * 0.5) * 3.2
+        let p = viewModel.trickProgress
         switch viewModel.activeTrick {
+        case .backflip:
+            let eased = p < 0.5 ? 4 * p * p * p : 1 - pow(-2 * p + 2, 3) / 2
+            return .degrees(-eased * 360.0)
+        case .frontflip:
+            let eased = p < 0.5 ? 4 * p * p * p : 1 - pow(-2 * p + 2, 3) / 2
+            return .degrees(eased * 360.0)
+        case .happyWave:
+            return .degrees(base + sin(p * 6.0 * .pi) * 11.0)
+        case .happyDance:
+            return .degrees(sin(p * 2.0 * .pi) * 9.0)
         case .peekAround:
-            return .degrees(base + sin(viewModel.trickProgress * 2.0 * .pi) * 10.5)
+            return .degrees(base + sin(p * 2.0 * .pi) * 11.0)
         case .sleepyDoze:
-            return .degrees(sin(viewModel.trickProgress * .pi) * 11.0)
+            return .degrees(sin(p * .pi) * 11.0)
         default:
             return .degrees(base)
         }
@@ -90,14 +113,14 @@ public struct PetFloatingView: View {
     }
 
     private var squashXY: (CGFloat, CGFloat) {
-        if viewModel.activeTrick == .boostJump {
-            let p = viewModel.trickProgress
-            if p < 0.2 {
-                let s = CGFloat(sin(p / 0.2 * .pi))
-                return (1.0 + 0.08 * s, 1.0 - 0.08 * s)
-            } else if p < 0.8 {
-                let s = CGFloat(sin((p - 0.2) / 0.6 * .pi))
-                return (1.0 - 0.05 * s, 1.0 + 0.07 * s)
+        let p = viewModel.trickProgress
+        if viewModel.activeTrick == .backflip || viewModel.activeTrick == .frontflip {
+            if p < 0.14 {
+                let s = CGFloat(sin(p / 0.14 * .pi))
+                return (1.0 + 0.10 * s, 1.0 - 0.10 * s)
+            } else if p > 0.86 {
+                let s = CGFloat(sin((p - 0.86) / 0.14 * .pi))
+                return (1.0 + 0.10 * s, 1.0 - 0.10 * s)
             }
         }
         return (1.0, 1.0)
@@ -107,16 +130,16 @@ public struct PetFloatingView: View {
         let scale = CGFloat(viewModel.petScale)
         let (sx, sy) = squashXY
         VStack(spacing: 3 * scale) {
-            // Top Smart Speech Bubble Area (crisp & readable above compact robot)
+            // Top Smart Speech Bubble Area (always crisp & never clipped)
             ZStack(alignment: .bottom) {
                 bubbleView(scale: scale)
             }
-            .frame(height: 56 * scale, alignment: .bottom)
+            .frame(height: 60 * scale, alignment: .bottom)
 
-            // Compact 50%-scale Robot Stage
+            // Compact Half-Size Robot Stage with generous headroom for airborne 360° flips
             ZStack {
                 antiGravityHalo(scale: scale)
-                    .offset(y: 54 * scale)
+                    .offset(y: 56 * scale)
 
                 particlesOverlay(scale: scale)
 
@@ -138,18 +161,19 @@ public struct PetFloatingView: View {
                 .rotationEffect(tiltAngle)
                 .offset(x: hoverX * scale, y: hoverY * scale)
             }
-            .frame(width: 136 * scale, height: 134 * scale)
+            .frame(width: 164 * scale, height: 152 * scale)
         }
         .padding(.horizontal, 6 * scale)
         .padding(.bottom, 6 * scale)
-        .frame(width: 216 * scale, height: 204 * scale, alignment: .bottom)
+        .frame(width: 228 * scale, height: 226 * scale, alignment: .bottom)
         .background(Color.clear)
     }
 
     private func antiGravityHalo(scale: CGFloat) -> some View {
         let pulse = 0.5 + 0.5 * sin(viewModel.floatPhase)
-        let flare: Double = (viewModel.activeTrick == .boostJump || viewModel.activeTrick == .spin360) ? 0.42 : 0.0
-        let outerW = (54.0 + pulse * 10.0 + flare * 14.0) * Double(scale)
+        let isStunt = viewModel.activeTrick == .backflip || viewModel.activeTrick == .frontflip || viewModel.activeTrick == .spin360
+        let flare: Double = isStunt ? 0.45 : 0.0
+        let outerW = (54.0 + pulse * 10.0 + flare * 16.0) * Double(scale)
         let outerH = (9.5 + pulse * 2.2) * Double(scale)
         let innerW = (32.0 + pulse * 5.0) * Double(scale)
         let innerH = (5.5 + pulse * 1.3) * Double(scale)
@@ -163,7 +187,7 @@ public struct PetFloatingView: View {
             ctx.stroke(Path(ellipseIn: outerRect), with: .color(accent.opacity(0.30 + pulse * 0.24 + flare)), lineWidth: 1.5)
             ctx.fill(Path(ellipseIn: innerRect), with: .color(accent.opacity(0.15 + pulse * 0.16 + flare * 0.5)))
         }
-        .frame(width: 96 * scale, height: 18 * scale)
+        .frame(width: 100 * scale, height: 18 * scale)
         .allowsHitTesting(false)
     }
 
@@ -171,13 +195,14 @@ public struct PetFloatingView: View {
     private func particlesOverlay(scale: CGFloat) -> some View {
         let phase = viewModel.floatPhase
         let accent = primaryAccent
+        let p = viewModel.trickProgress
 
         ZStack {
             if isWorking {
                 ForEach(0..<3, id: \.self) { idx in
                     let angle = phase * 0.95 + Double(idx) * (2.0 * .pi / 3.0)
-                    let ox = CGFloat(cos(angle)) * 46 * scale
-                    let oy = CGFloat(sin(angle)) * 15 * scale - 6 * scale
+                    let ox = CGFloat(cos(angle)) * 48 * scale
+                    let oy = CGFloat(sin(angle)) * 16 * scale - 4 * scale
                     let front = sin(angle) >= 0
                     Circle()
                         .fill(accent)
@@ -191,7 +216,7 @@ public struct PetFloatingView: View {
             if case .idle = viewModel.displayMood {
                 ForEach(0..<2, id: \.self) { idx in
                     let a = phase * 0.45 + Double(idx) * .pi
-                    let ox = CGFloat(cos(a)) * 42 * scale
+                    let ox = CGFloat(cos(a)) * 44 * scale
                     let oy = CGFloat(sin(a * 1.4)) * 18 * scale - 16 * scale
                     Circle()
                         .fill(Color.white.opacity(0.55))
@@ -200,34 +225,60 @@ public struct PetFloatingView: View {
                 }
             }
 
-            if viewModel.activeTrick == .spin360 || viewModel.activeTrick == .boostJump {
-                let p = viewModel.trickProgress
-                let r = CGFloat(28 + p * 24) * scale
+            switch viewModel.activeTrick {
+            case .backflip, .frontflip, .spin360:
+                let r = CGFloat(30 + p * 28) * scale
                 let op = sin(p * .pi)
                 ForEach(0..<4, id: \.self) { i in
-                    let ang = Double(i) * (.pi / 2.0) + .pi / 4.0
+                    let ang = Double(i) * (.pi / 2.0) + .pi / 4.0 + p * 1.2
                     Text("✦")
-                        .font(.system(size: 11 * scale, weight: .bold))
-                        .foregroundColor(accent)
+                        .font(.system(size: 12 * scale, weight: .bold))
+                        .foregroundColor(Color(red: 1.0, green: 0.85, blue: 0.35))
                         .opacity(op)
-                        .offset(x: CGFloat(cos(ang)) * r, y: CGFloat(sin(ang)) * r - 10 * scale)
+                        .offset(x: CGFloat(cos(ang)) * r, y: CGFloat(sin(ang)) * r - 12 * scale)
                 }
-            } else if viewModel.activeTrick == .happyWave {
-                let p = viewModel.trickProgress
+            case .happyWave:
                 Text("♪")
                     .font(.system(size: 13 * scale, weight: .bold))
                     .foregroundColor(accent)
                     .opacity(sin(p * .pi))
-                    .offset(x: 36 * scale, y: (-36 - p * 14) * scale)
-            } else if viewModel.activeTrick == .peekAround {
-                let p = viewModel.trickProgress
+                    .offset(x: 38 * scale, y: (-36 - p * 14) * scale)
+            case .happyDance:
+                let op = sin(p * .pi)
+                Text("♪")
+                    .font(.system(size: 13 * scale, weight: .bold))
+                    .foregroundColor(Color(red: 0.98, green: 0.56, blue: 0.82))
+                    .opacity(op)
+                    .offset(x: -36 * scale, y: (-32 - p * 18) * scale)
+                Text("♫")
+                    .font(.system(size: 13 * scale, weight: .bold))
+                    .foregroundColor(accent)
+                    .opacity(op)
+                    .offset(x: 38 * scale, y: (-36 - p * 14) * scale)
+            case .sendLove:
+                let op = sin(p * .pi)
+                Text("♥")
+                    .font(.system(size: 14 * scale, weight: .bold))
+                    .foregroundColor(Color(red: 0.98, green: 0.38, blue: 0.62))
+                    .opacity(op)
+                    .offset(x: -26 * scale, y: (-34 - p * 22) * scale)
+                Text("♥")
+                    .font(.system(size: 11 * scale, weight: .bold))
+                    .foregroundColor(Color(red: 1.0, green: 0.56, blue: 0.72))
+                    .opacity(op)
+                    .offset(x: 28 * scale, y: (-28 - p * 18) * scale)
+                Text("♥")
+                    .font(.system(size: 10 * scale, weight: .bold))
+                    .foregroundColor(Color(red: 0.98, green: 0.45, blue: 0.68))
+                    .opacity(op)
+                    .offset(x: 4 * scale, y: (-44 - p * 24) * scale)
+            case .peekAround:
                 Text("?")
                     .font(.system(size: 13 * scale, weight: .heavy))
                     .foregroundColor(accent)
                     .opacity(sin(p * .pi))
-                    .offset(x: CGFloat(sin(p * 2.0 * .pi)) * 11 * scale + 30 * scale, y: -46 * scale)
-            } else if viewModel.activeTrick == .sleepyDoze {
-                let p = viewModel.trickProgress
+                    .offset(x: CGFloat(sin(p * 2.0 * .pi)) * 11 * scale + 32 * scale, y: -46 * scale)
+            case .sleepyDoze:
                 Text("Z")
                     .font(.system(size: 12 * scale, weight: .bold))
                     .foregroundColor(Color.white.opacity(0.75))
@@ -238,6 +289,8 @@ public struct PetFloatingView: View {
                     .foregroundColor(Color.white.opacity(0.55))
                     .opacity(sin(p * .pi))
                     .offset(x: 24 * scale, y: (-24 - p * 13) * scale)
+            case .none:
+                EmptyView()
             }
         }
         .allowsHitTesting(false)
@@ -261,23 +314,49 @@ public struct PetFloatingView: View {
                 EmptyView()
             }
 
-        case .working(let title, let count):
-            if viewModel.showWorkingBubble || viewModel.isHovering {
+        default:
+            if let chat = viewModel.chatMessage {
+                warmCompanionBubble(text: chat, scale: scale)
+            } else if case .working(let title, let count) = viewModel.displayMood,
+                      (viewModel.showWorkingBubble || viewModel.isHovering) {
                 let label = count > 1
                     ? "⚡ \(count) 个运行中"
                     : "⚡ \(PetMood.truncate(title, maxChars: 10))"
                 subtleDarkPill(text: label, scale: scale)
-            } else {
-                EmptyView()
-            }
-
-        case .idle:
-            if viewModel.isHovering {
-                subtleDarkPill(text: "🤖 空闲中 · 右键设置", scale: scale)
+            } else if case .idle = viewModel.displayMood, viewModel.isHovering {
+                subtleDarkPill(text: "🤖 点我翻跟头 · 右键更多", scale: scale)
             } else {
                 EmptyView()
             }
         }
+    }
+
+    private func warmCompanionBubble(text: String, scale: CGFloat) -> some View {
+        let fontSize: CGFloat = 10.5 * scale
+        let padH: CGFloat = 11.0 * scale
+        let padV: CGFloat = 6.5 * scale
+        let corner: CGFloat = 12.0 * scale
+        let topBg = Color(red: 0.22, green: 0.13, blue: 0.30).opacity(0.95)
+        let botBg = Color(red: 0.12, green: 0.10, blue: 0.22).opacity(0.95)
+        let grad = LinearGradient(colors: [topBg, botBg], startPoint: .top, endPoint: .bottom)
+        let border = Color(red: 0.96, green: 0.45, blue: 0.72).opacity(0.68)
+
+        return VStack(spacing: 0) {
+            Text(text)
+                .font(.system(size: fontSize, weight: .bold))
+                .foregroundColor(Color(red: 1.0, green: 0.96, blue: 0.98))
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .padding(.horizontal, padH)
+                .padding(.vertical, padV)
+                .background(RoundedRectangle(cornerRadius: corner).fill(grad))
+                .overlay(RoundedRectangle(cornerRadius: corner).stroke(border, lineWidth: 1))
+
+            SpeechPointerTriangle()
+                .fill(botBg)
+                .frame(width: 9 * scale, height: 5 * scale)
+        }
+        .shadow(color: border.opacity(0.32), radius: 7 * scale, x: 0, y: 3 * scale)
     }
 
     private func twoLineOrangeAlertCard(headline: String, subline: String, scale: CGFloat) -> some View {
