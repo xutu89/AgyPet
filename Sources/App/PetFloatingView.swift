@@ -406,29 +406,29 @@ public struct PetFloatingView: View {
         let padH: CGFloat = 11.0 * scale
         let padV: CGFloat = 6.5 * scale
         let corner: CGFloat = 12.0 * scale
-        let topBg = Color(red: 0.05, green: 0.07, blue: 0.12).opacity(0.95)
-        let botBg = Color(red: 0.03, green: 0.04, blue: 0.08).opacity(0.97)
+        let topBg = Color(red: 0.11, green: 0.17, blue: 0.30).opacity(0.94)
+        let botBg = Color(red: 0.07, green: 0.12, blue: 0.23).opacity(0.95)
         let grad = LinearGradient(colors: [topBg, botBg], startPoint: .top, endPoint: .bottom)
-        let cyanNeon = Color(red: 0.0, green: 0.90, blue: 1.0)
-        let magNeon = Color(red: 1.0, green: 0.16, blue: 0.54)
+        let cyanNeon = Color(red: 0.0, green: 0.92, blue: 1.0)
+        let magNeon = Color(red: 1.0, green: 0.24, blue: 0.62)
         let borderGrad = LinearGradient(colors: [cyanNeon, magNeon], startPoint: .topLeading, endPoint: .bottomTrailing)
 
         return VStack(spacing: 0) {
             Text(text)
                 .font(.system(size: fontSize, weight: .bold))
-                .foregroundColor(Color(red: 0.93, green: 0.97, blue: 1.0))
+                .foregroundColor(.white)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .padding(.horizontal, padH)
                 .padding(.vertical, padV)
                 .background(RoundedRectangle(cornerRadius: corner).fill(grad))
-                .overlay(RoundedRectangle(cornerRadius: corner).stroke(borderGrad, lineWidth: 1.2))
+                .overlay(RoundedRectangle(cornerRadius: corner).stroke(borderGrad, lineWidth: 1.4))
 
             SpeechPointerTriangle()
                 .fill(botBg)
                 .frame(width: 9 * scale, height: 5 * scale)
         }
-        .shadow(color: cyanNeon.opacity(0.36), radius: 7 * scale, x: 0, y: 3 * scale)
+        .shadow(color: cyanNeon.opacity(0.40), radius: 7 * scale, x: 0, y: 3 * scale)
     }
 
     private func twoLineOrangeAlertCard(headline: String, subline: String, scale: CGFloat) -> some View {
@@ -496,9 +496,9 @@ public struct PetFloatingView: View {
         let padV: CGFloat = 5.0 * scale
         let shadowR: CGFloat = 5.0 * scale
         let shadowY: CGFloat = 2.5 * scale
-        let fg = Color(red: 0.92, green: 0.94, blue: 1.0)
-        let bg = Color(red: 0.09, green: 0.11, blue: 0.18).opacity(0.88)
-        let stroke = Color(red: 0.28, green: 0.84, blue: 1.0).opacity(0.45)
+        let fg = Color(red: 0.95, green: 0.98, blue: 1.0)
+        let bg = Color(red: 0.10, green: 0.16, blue: 0.28).opacity(0.92)
+        let stroke = Color(red: 0.0, green: 0.90, blue: 1.0).opacity(0.65)
 
         return Text(text)
             .font(.system(size: fontSize, weight: .semibold))

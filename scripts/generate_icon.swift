@@ -23,8 +23,8 @@ ctx.addPath(squircle)
 ctx.clip()
 
 let colors = [
-    CGColor(red: 0.05, green: 0.07, blue: 0.13, alpha: 1.0),
-    CGColor(red: 0.09, green: 0.05, blue: 0.15, alpha: 1.0)
+    CGColor(red: 0.12, green: 0.18, blue: 0.34, alpha: 1.0),
+    CGColor(red: 0.18, green: 0.10, blue: 0.32, alpha: 1.0)
 ] as CFArray
 if let grad = CGGradient(colorsSpace: cs, colors: colors, locations: [0.0, 1.0]) {
     ctx.drawLinearGradient(grad, start: CGPoint(x: 0, y: size), end: CGPoint(x: size, y: 0), options: [])
