@@ -71,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func panelSize(scale: Double) -> NSSize {
-        NSSize(width: round(228 * scale), height: round(226 * scale))
+        NSSize(width: round(236 * scale), height: round(236 * scale))
     }
 
     private func resizePanel(scale: Double) {
@@ -176,10 +176,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         doneItem.target = self
         menu.addItem(doneItem)
 
-        let chatItem = NSMenuItem(title: "日常暖心问候气泡", action: #selector(toggleEmotionalChat), keyEquivalent: "")
-        chatItem.state = viewModel.emotionalChatEnabled ? .on : .off
-        chatItem.target = self
-        menu.addItem(chatItem)
+        let freqMenu = NSMenu()
+        for freq in ProactiveFrequency.allCases {
+            let fi = NSMenuItem(title: freq.label, action: #selector(changeFrequency(_:)), keyEquivalent: "")
+            fi.representedObject = freq.rawValue
+            fi.state = viewModel.proactiveFrequency == freq ? .on : .off
+            fi.target = self
+            freqMenu.addItem(fi)
+        }
+        let freqRoot = NSMenuItem(title: "互动频率", action: nil, keyEquivalent: "")
+        freqRoot.submenu = freqMenu
+        menu.addItem(freqRoot)
 
         // Size submenu
         let sizeMenu = NSMenu()
@@ -219,8 +226,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewModel.greetUserNow()
     }
 
-    @objc private func toggleEmotionalChat() {
-        viewModel.emotionalChatEnabled.toggle()
+    @objc private func changeFrequency(_ sender: NSMenuItem) {
+        if let raw = sender.representedObject as? String,
+           let freq = ProactiveFrequency(rawValue: raw) {
+            viewModel.proactiveFrequency = freq
+        }
     }
 
     @objc private func openAntigravity() {

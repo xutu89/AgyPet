@@ -3,65 +3,10 @@ import AppKit
 import Combine
 import SwiftUI
 
-public enum RobotTrick: Equatable, Sendable {
-    case none
-    case backflip
-    case frontflip
-    case happyWave
-    case happyDance
-    case spin360
-    case peekAround
-    case sendLove
-    case sleepyDoze
-}
-
-private enum GreetingBank {
-    static func timeBasedGreeting(date: Date = Date()) -> String {
-        let hour = Calendar.current.component(.hour, from: date)
-        let pool: [String]
-        switch hour {
-        case 5..<9:
-            pool = ["☀️ 早安呀！新的一天陪你一起冲～", "🌅 早呀！今天精神满满，随时待命！"]
-        case 9..<12:
-            pool = ["👋 嗨～上午好！放心干活，我帮你盯梢", "✨ 状态拉满！难题都会迎刃而解的～"]
-        case 12..<14:
-            pool = ["🍱 到饭点啦！代码放一放，先去好好干饭～", "🥢 午休时间！吃饱喝足下午才有精神呀"]
-        case 14..<18:
-            pool = ["☕ 下午好呀～盯屏幕久了记得喝口水歇歇眼", "💪 下午场加油！累了就伸个大大的懒腰～"]
-        case 18..<22:
-            pool = ["🌆 忙碌一天辛苦啦！你今天已经超棒了✨", "🍲 晚饭吃了吗？别光顾着忙忘了照顾自己呀"]
-        default:
-            pool = ["🌙 夜深啦，搞完这波就早点休息，别熬太晚哦", "⭐ 这么晚还在拼呀，抱抱你，注意护眼哦～"]
-        }
-        return pool.randomElement() ?? pool[0]
-    }
-
-    static let clickResponses: [(RobotTrick, String)] = [
-        (.backflip, "🤸 嘿咻！给你表演个无重力后空翻～"),
-        (.frontflip, "🌀 空中转体 360 度！稳稳落地，满分吧？"),
-        (.happyWave, "👋 我在呢我在呢！随时听候老板差遣～"),
-        (.sendLove, "💖 摸摸头充能 100%！今天也最喜欢你啦"),
-        (.happyDance, "🎵 蹦擦擦～祝你今天零 Bug、一把过！"),
-        (.peekAround, "👀 偷偷看你一眼，认真的样子超酷的！"),
-        (.backflip, "🚀 别焦虑慢慢来，天大的事我陪你一起扛～"),
-        (.sendLove, "🍵 坐了好久啦，快喝口水活动下脖子吧！"),
-        (.happyWave, "😎 放心去摸鱼歇会儿，反重力卡住我肯定喊你"),
-        (.frontflip, "🌟 今天也是闪闪发光的一天，为你打 Call！")
-    ]
-
-    static let proactiveCareLines: [(RobotTrick, String)] = [
-        (.happyWave, "👋 悄悄挥挥手～需要我翻个跟头解闷吗？"),
-        (.sendLove, "💗 辛苦啦！别忘了眨眨眼、放松下肩膀～"),
-        (.happyDance, "🎶 哼着小曲陪你搬砖，今天效率超高呀！"),
-        (.peekAround, "👀 正在帮你紧盯反重力，稳稳的别担心"),
-        (.backflip, "🤸 久坐提神时间！看我原地翻个跟头～"),
-        (.sendLove, "☕ 喝口温水润润喉，你真的很棒呢✨")
-    ]
-}
-
 @MainActor
 public final class PetViewModel: ObservableObject {
     private let monitor = AntigravityMonitor()
+    private let presets = PresetLibrary()
     private let defaults = UserDefaults.standard
     private let pollQueue = DispatchQueue(label: "com.agypet.monitor", qos: .utility)
 
@@ -82,12 +27,14 @@ public final class PetViewModel: ObservableObject {
             refreshDisplayMood()
         }
     }
-    @Published public var emotionalChatEnabled: Bool {
+    @Published public var proactiveFrequency: ProactiveFrequency {
         didSet {
-            defaults.set(emotionalChatEnabled, forKey: "emotionalChatEnabled")
-            if !emotionalChatEnabled {
+            defaults.set(proactiveFrequency.rawValue, forKey: "proactiveFreq")
+            if proactiveFrequency == .quiet {
                 chatMessage = nil
                 chatWorkItem?.cancel()
+            } else {
+                nextCareCountdown = Double.random(in: proactiveFrequency.bubbleIntervalRange)
             }
         }
     }
@@ -122,20 +69,17 @@ public final class PetViewModel: ObservableObject {
 
     private var trickElapsed: Double = 0
     private var trickDuration: Double = 1.0
-    private var nextTrickCountdown: Double = 6.5
-    private var nextCareCountdown: Double = Double.random(in: 75.0...110.0)
-    private var sessionFocusSeconds: Double = 0
-    private var didSendSitReminder = false
+    private var nextTrickCountdown: Double = 5.5
+    private var nextCareCountdown: Double = 10.0
     private var idleDuration: Double = 0
-
-    private var clickDeck: [(RobotTrick, String)] = []
-    private var careDeck: [(RobotTrick, String)] = []
+    private var recentClickTimestamps: [Date] = []
 
     public init() {
         self.soundEnabled = defaults.object(forKey: "soundEnabled") as? Bool ?? true
         self.showWorkingBubble = defaults.object(forKey: "showWorkingBubble_v2") as? Bool ?? true
         self.showCompletedBubble = defaults.object(forKey: "showCompletedBubble_v2") as? Bool ?? true
-        self.emotionalChatEnabled = defaults.object(forKey: "emotionalChatEnabled") as? Bool ?? true
+        let freqRaw = defaults.string(forKey: "proactiveFreq") ?? ProactiveFrequency.lively.rawValue
+        self.proactiveFrequency = ProactiveFrequency(rawValue: freqRaw) ?? .lively
         let savedScale = defaults.double(forKey: "petScale_v2")
         self.petScale = savedScale > 0.5 ? savedScale : 1.0
 
@@ -145,12 +89,13 @@ public final class PetViewModel: ObservableObject {
         startMonitoring()
         startAnimationTimer()
 
-        // Warm time-aware greeting + lively entrance flip/wave on launch
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+        // Lively entrance flip + warm time-aware greeting immediately on launch
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self = self, !self.displayMood.isWaitingAuth else { return }
+            let (_, msg) = self.presets.nextTimeGreeting()
             self.triggerTrick(.backflip)
-            if self.emotionalChatEnabled {
-                self.showChatBubble(GreetingBank.timeBasedGreeting(), duration: 5.0)
+            if self.proactiveFrequency != .quiet {
+                self.showChatBubble(msg, duration: 5.2)
             }
         }
     }
@@ -245,7 +190,7 @@ public final class PetViewModel: ObservableObject {
         completedWorkItem?.cancel()
         chatMessage = nil
         completedMoodOverride = .completed(title: title)
-        triggerTrick(.happyDance)
+        triggerTrick(.cheerTripleHop)
         refreshDisplayMood()
 
         let item = DispatchWorkItem { [weak self] in
@@ -258,7 +203,7 @@ public final class PetViewModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 5.0, execute: item)
     }
 
-    public func showChatBubble(_ message: String, duration: TimeInterval = 4.6) {
+    public func showChatBubble(_ message: String, duration: TimeInterval = 5.2) {
         guard !displayMood.isWaitingAuth else { return }
         chatWorkItem?.cancel()
         chatMessage = message
@@ -298,37 +243,35 @@ public final class PetViewModel: ObservableObject {
 
     public func performSomersaultNow() {
         guard !displayMood.isWaitingAuth else { return }
-        let flip: RobotTrick = Bool.random() ? .backflip : .frontflip
+        let choices: [(RobotTrick, String)] = [
+            (.backflip, "🤸 嘿咻！给你来个空中后空翻～"),
+            (.frontflip, "🌀 前空翻 360° 稳稳落地！鼓掌👏"),
+            (.doubleFlip, "🤩 大招！无重力 720° 二连空翻！")
+        ]
+        let (flip, line) = choices.randomElement() ?? choices[0]
         triggerTrick(flip)
-        let line = flip == .backflip
-            ? "🤸 嘿咻！给你来个空中后空翻～"
-            : "🌀 前空翻 360° 稳稳落地！鼓掌👏"
-        showChatBubble(line, duration: 4.2)
+        showChatBubble(line, duration: 4.5)
     }
 
     public func greetUserNow() {
         guard !displayMood.isWaitingAuth else { return }
-        let trick: RobotTrick = Bool.random() ? .happyWave : .sendLove
+        let (trick, msg) = presets.nextGreetButton()
         triggerTrick(trick)
-        let msg = Bool.random() ? GreetingBank.timeBasedGreeting() : nextCareLine().1
-        showChatBubble(msg, duration: 5.0)
+        showChatBubble(msg, duration: 5.2)
     }
 
     public func triggerPlayfulTrick() {
         guard !displayMood.isWaitingAuth else { return }
-        if clickDeck.isEmpty {
-            clickDeck = GreetingBank.clickResponses.shuffled()
+        let now = Date()
+        recentClickTimestamps.append(now)
+        recentClickTimestamps = recentClickTimestamps.filter { now.timeIntervalSince($0) <= 5.0 }
+        let isCombo = recentClickTimestamps.count >= 3
+        if isCombo {
+            recentClickTimestamps.removeAll()
         }
-        let (trick, msg) = clickDeck.removeFirst()
+        let (trick, msg) = presets.nextClickReaction(isCombo: isCombo)
         triggerTrick(trick)
-        showChatBubble(msg, duration: 4.5)
-    }
-
-    private func nextCareLine() -> (RobotTrick, String) {
-        if careDeck.isEmpty {
-            careDeck = GreetingBank.proactiveCareLines.shuffled()
-        }
-        return careDeck.removeFirst()
+        showChatBubble(msg, duration: 4.8)
     }
 
     public func triggerTrick(_ trick: RobotTrick) {
@@ -337,15 +280,18 @@ public final class PetViewModel: ObservableObject {
         trickProgress = 0
         switch trick {
         case .backflip, .frontflip: trickDuration = 0.88
+        case .doubleFlip: trickDuration = 1.05
         case .spin360: trickDuration = 0.92
         case .happyDance: trickDuration = 1.15
+        case .cheerTripleHop: trickDuration = 1.08
+        case .patrolGlide: trickDuration = 2.1
         case .happyWave: trickDuration = 1.5
         case .sendLove: trickDuration = 1.65
         case .peekAround: trickDuration = 1.9
         case .sleepyDoze: trickDuration = 3.2
         case .none: trickDuration = 0.1
         }
-        nextTrickCountdown = Double.random(in: 7.0...11.0)
+        nextTrickCountdown = Double.random(in: proactiveFrequency.stuntIntervalRange)
     }
 
     public func triggerHop() {
@@ -395,13 +341,12 @@ public final class PetViewModel: ObservableObject {
         let timer = Timer(timeInterval: dt, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self = self else { return }
-                let speed = self.displayMood.isWaitingAuth ? 0.16 : 0.068
+                let speed = self.displayMood.isWaitingAuth ? 0.16 : 0.072
                 self.floatPhase += speed
                 if self.floatPhase > .pi * 400 {
                     self.floatPhase = 0
                 }
 
-                self.sessionFocusSeconds += dt
                 if case .idle = self.displayMood {
                     self.idleDuration += dt
                 } else {
@@ -417,32 +362,29 @@ public final class PetViewModel: ObservableObject {
                         self.trickProgress = 0
                     }
                 } else if !self.displayMood.isWaitingAuth {
-                    // 45-minute sit/hydration care reminder
-                    if self.emotionalChatEnabled && !self.didSendSitReminder && self.sessionFocusSeconds >= 2700 {
-                        self.didSendSitReminder = true
-                        self.triggerTrick(.happyWave)
-                        self.showChatBubble("🧘 已经连续专注 45 分钟啦，起身走两步喝口水吧～", duration: 6.0)
-                        self.nextCareCountdown = Double.random(in: 95.0...130.0)
-                        return
-                    }
-
-                    // Proactive warm check-in bubble every ~75-110s
-                    if self.emotionalChatEnabled {
+                    // Proactive emotional value + matching stunt WITHOUT needing user clicks!
+                    if self.proactiveFrequency != .quiet && self.chatMessage == nil {
                         self.nextCareCountdown -= dt
                         if self.nextCareCountdown <= 0 {
-                            let (trick, msg) = self.nextCareLine()
+                            let isWorking: Bool
+                            if case .working = self.displayMood { isWorking = true } else { isWorking = false }
+                            let (trick, msg) = self.presets.nextProactiveAuto(isWorking: isWorking)
                             self.triggerTrick(trick)
-                            self.showChatBubble(msg, duration: 4.8)
-                            self.nextCareCountdown = Double.random(in: 80.0...120.0)
+                            self.showChatBubble(msg, duration: 5.2)
+                            self.nextCareCountdown = Double.random(in: self.proactiveFrequency.bubbleIntervalRange)
                             return
                         }
                     }
 
-                    // Autonomous playful stunt every ~7-11s
+                    // Autonomous frequent playful stunt every 5.5-8.5s (lively default)
                     self.nextTrickCountdown -= dt
                     if self.nextTrickCountdown <= 0 {
-                        var pool: [RobotTrick] = [.backflip, .frontflip, .happyWave, .happyDance, .spin360, .peekAround, .sendLove]
-                        if self.idleDuration > 35.0 {
+                        var pool: [RobotTrick] = [
+                            .backflip, .frontflip, .doubleFlip,
+                            .happyWave, .happyDance, .cheerTripleHop,
+                            .patrolGlide, .spin360, .peekAround, .sendLove
+                        ]
+                        if self.idleDuration > 45.0 {
                             pool.append(.sleepyDoze)
                         }
                         self.triggerTrick(pool.randomElement() ?? .backflip)
