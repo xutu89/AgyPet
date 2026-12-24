@@ -4,6 +4,8 @@
 
 **专为 Google Antigravity 打造的极简原生 macOS 赛博僚机——放心切走干别的，卡权限 / 卡 `Submit` / 弹选择题时立刻亮橙灯喊你回来。**
 
+<sub>*Native macOS (`arm64`, SwiftUI) desktop pet & menu bar notifier for **Google Antigravity** — 100% offline read-only SQLite watcher that alerts on terminal `WAITING`, Browser `Submit` uploads, and `ask_question` prompts. 2.7 MB app, ~26 MB RAM.*</sub>
+
 <p>
   <img src="https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-0F172A?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+">
   <img src="https://img.shields.io/badge/App%20Size-2.7%20MB-0284C7?style=flat-square" alt="2.7 MB App">
@@ -139,4 +141,17 @@ lsof -i -a -p "$(pgrep -x AgyPet)"   # 输出为空，0 端口监听 / 0 外联
 - **Read-only WAL watcher**: Monitors `~/.gemini/antigravity/` via WAL-safe SQLite (`PRAGMA query_only = ON`) with mtime caching, catching `WAITING` shell gates, `ask_question` prompts, and stalled browser `setInputFiles` / `Submit` uploads—with parent-conversation attribution and a 5-second idle debounce.
 - **100% offline & ultra-low overhead**: Native `arm64` bundle (`2.7 MB`, `~26 MB` RAM, zero network connections), single-instance guard, smart transparent click-through (flipped-coordinate safe), multi-monitor position memory, screen-sleep pause, and `1Hz` zero-redraw resting cadence (30Hz only during active clicks/alerts).
 - **8 unified styles, rotating every 10 minutes**: 3 custom 3D designer-toy robots (Morning Capsule Bot, Mint Mecha Cat, Night Orbit Sphere) + 5 lazily-rendered classic armor skins, paired with crisp static ambient aura badges and 18 non-repeating interactive click animations ([watch demo video](docs/screenshots/click_effects_demo.mp4)).
-- **Verified**: `bash scripts/build_release.sh` runs `11/11` isolated SQLite/WAL, weather-mapping, and rotation-pool tests before packaging. MIT licensed.
+- **Verified**: `bash scripts/build_release.sh` runs `14/14` isolated SQLite/WAL, weather-mapping, and rotation-pool tests before packaging. MIT licensed.
+
+---
+
+## ❓ FAQ
+
+- **Does AgyPet send any data to the internet? / 会联网或上传数据吗？**
+  No. It is 100% offline with zero network code or telemetry. Verify anytime with `lsof -i -a -p "$(pgrep -x AgyPet)"` (empty output).
+- **How does it detect Google Antigravity approval prompts? / 如何检测授权卡点？**
+  It reads `~/.gemini/antigravity/` via WAL-safe SQLite (`PRAGMA query_only = ON`) with mtime caching, catching terminal `WAITING` (`status=9`), `ask_question`, and stalled browser `setInputFiles` / `Submit` uploads, with a 5-second idle debounce to avoid false "done" alerts.
+- **Can I use it without Google Antigravity installed? / 没装 Antigravity 能用吗？**
+  Yes. It automatically enters standalone companion mode with lower polling frequency—all 8 styles (10-min random rotation), 18 click animations, and 175 lines still work.
+- **Which macOS versions are supported? / 支持哪些系统？**
+  macOS 14+ on Apple Silicon (`arm64`).
