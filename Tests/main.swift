@@ -79,7 +79,7 @@ private func createStepsTable(dir: URL, id: String) -> String {
     return p
 }
 
-print("=== AgyPet AntigravityMonitor Tests (8 Cases) ===")
+print("=== AgyPet AntigravityMonitor & Weather Tests (10 Cases) ===")
 
 let baseNow = Date()
 
@@ -176,23 +176,47 @@ do {
           "got \(res.mood)")
 }
 
-// Test 8: 10-tick Live WAL Stability Test against real ~/.gemini/antigravity
+// Test 8: 10-tick isolated WAL concurrent stability test (no dependency on host Antigravity state)
 do {
-    let liveMon = AntigravityMonitor()
+    let dir = makeMockDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let sumPath = dir.appendingPathComponent("conversation_summaries.db").path
+    execSQL(sumPath, "PRAGMA journal_mode=WAL;")
+    insertSummary(dir: dir, id: "wal-c1", title: "WAL并发测试任务", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:20:00Z")
+    let sp = createStepsTable(dir: dir, id: "wal-c1")
+    execSQL(sp, "PRAGMA journal_mode=WAL;")
+    insertStepBlob(dbPath: sp, idx: 0, stepType: 132, status: 2, payloadText: "call_0 run_command swift test")
+
+    let mon = AntigravityMonitor(antigravityDir: dir)
     var failedTicks = 0
     var idleTicks = 0
     var lastMood: PetMood = .idle
     var lastCount = 0
-    for _ in 0..<10 {
-        let live = liveMon.scan()
+
+    // Keep an open write transaction briefly in parallel to simulate live WAL activity
+    var writerDb: OpaquePointer?
+    sqlite3_open(sp, &writerDb)
+    for tick in 0..<10 {
+        if let wdb = writerDb {
+            var stmt: OpaquePointer?
+            sqlite3_prepare_v2(wdb, "INSERT INTO steps (idx, step_type, status, permissions, step_payload) VALUES (?, 132, 2, NULL, ?);", -1, &stmt, nil)
+            sqlite3_bind_int(stmt, 1, Int32(tick + 1))
+            let payload = Data("call_\(tick + 1) run_command tick".utf8)
+            _ = payload.withUnsafeBytes { rawPtr in
+                sqlite3_bind_blob(stmt, 2, rawPtr.baseAddress, Int32(rawPtr.count), unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            }
+            sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+        let live = mon.scan(now: baseNow.addingTimeInterval(Double(tick)))
         lastMood = live.mood
         lastCount = live.activeItems.count
         if live.isTransientFailure { failedTicks += 1 }
         if live.mood == .idle || live.activeItems.isEmpty { idleTicks += 1 }
-        usleep(100_000)
     }
+    if let wdb = writerDb { sqlite3_close(wdb) }
     check(failedTicks == 0 && idleTicks == 0,
-          "8. 10-tick live WAL scan has 0 transient errors and 0 false-idle drops (mood=\(lastMood), active=\(lastCount))",
+          "8. 10-tick isolated WAL scan has 0 transient errors and 0 false-idle drops (mood=\(lastMood), active=\(lastCount))",
           "failedTicks=\(failedTicks) idleTicks=\(idleTicks)")
 }
 
@@ -215,6 +239,26 @@ do {
     check(coldClear.skin == .snowy && windyCloudy.skin == .stormy,
           "10. Extreme cold (<=2°C) -> snowy and high wind (>=38km/h) -> stormy",
           "got cold=\(coldClear.skin) windy=\(windyCloudy.skin)")
+}
+
+// Test 11: 8-style unified 10-minute random rotation pool (3 3D bots + 5 classic armor skins) & non-repeating draw
+do {
+    let specs = HourlyBotCatalog.all
+    let classicCount = specs.filter(\.isClassicSeries).count
+    let custom3DCount = specs.filter { !$0.isClassicSeries }.count
+    let allReady = specs.count == 8 && classicCount == 5 && custom3DCount == 3 && specs.allSatisfy { HourlyBotCatalog.hasSprite(for: $0.hour) }
+    var prev = HourlyBotCatalog.randomReadySlot(excluding: nil)
+    var visited: Set<Int> = [prev]
+    var repeatedAdjacent = false
+    for _ in 0..<60 {
+        let next = HourlyBotCatalog.randomReadySlot(excluding: prev)
+        if next == prev { repeatedAdjacent = true }
+        visited.insert(next)
+        prev = next
+    }
+    check(allReady && HourlyBotCatalog.rotationIntervalSeconds == 600.0 && !repeatedAdjacent && visited.count >= 6,
+          "11. 8-style unified random pool (600s, 3 3D + 5 armor) has all sprites ready and 0 consecutive repeats",
+          "allReady=\(allReady) classic=\(classicCount) 3d=\(custom3DCount) repeated=\(repeatedAdjacent) visited=\(visited)")
 }
 
 print("=== Summary: \(passed) passed, \(failed) failed ===")

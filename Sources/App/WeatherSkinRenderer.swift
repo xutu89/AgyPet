@@ -67,6 +67,36 @@ public final class WeatherSkinRenderer {
         self.completedWave = Self.anodize(cg: cleanWaveBaseCG, spec: doneSpec, shiftArmor: false, shiftLed: true) ?? alertBase
     }
 
+    /// Lazily renders ONLY 1 requested classic armor skin so idle RAM never holds all 5x2 bitmaps at once.
+    public static func renderSingleSkin(_ skin: WeatherSkin, idleBase: NSImage, alertBase: NSImage) -> SkinPair? {
+        guard let idleCG = idleBase.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let alertCG = alertBase.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let cleanWaveBaseCG = removeExclamationMark(from: alertCG),
+              let spec = specs[skin] else {
+            return nil
+        }
+        if skin == .cloudy {
+            guard let cyanWave = anodize(cg: cleanWaveBaseCG, spec: spec, shiftArmor: false, shiftLed: true) else {
+                return nil
+            }
+            return SkinPair(idle: idleBase, wave: cyanWave)
+        }
+        guard let skinIdle = anodize(cg: idleCG, spec: spec, shiftArmor: true, shiftLed: true),
+              let skinWave = anodize(cg: cleanWaveBaseCG, spec: spec, shiftArmor: true, shiftLed: true) else {
+            return nil
+        }
+        return SkinPair(idle: skinIdle, wave: skinWave)
+    }
+
+    public static func renderCompletedWave(alertBase: NSImage) -> NSImage? {
+        guard let alertCG = alertBase.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let cleanWaveBaseCG = removeExclamationMark(from: alertCG) else {
+            return nil
+        }
+        let doneSpec = AnodizeSpec(armorHue: 158.0, armorSat: 0.08, armorValScale: 0.99, armorValLift: 0.01, ledHue: 156.0, ledSatScale: 1.08)
+        return anodize(cg: cleanWaveBaseCG, spec: doneSpec, shiftArmor: false, shiftLed: true)
+    }
+
     private static func rgbToHSV(r: Double, g: Double, b: Double) -> (h: Double, s: Double, v: Double) {
         let mx = max(r, max(g, b))
         let mn = min(r, min(g, b))
@@ -122,9 +152,13 @@ public final class WeatherSkinRenderer {
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
 
         let glassR = 0.075, glassG = 0.095, glassB = 0.130
-        // Verified exclamation mark x gap: 360...388, visor rows: 236...332
-        for y in 236...332 {
-            for x in 360...388 {
+        // Proportional visor gap region based on the 620x640 reference sprite (x: 360...388, y: 236...332)
+        let xStart = max(0, min(w - 1, Int((Double(w) * (360.0 / 620.0)).rounded())))
+        let xEnd = max(xStart, min(w - 1, Int((Double(w) * (388.0 / 620.0)).rounded())))
+        let yStart = max(0, min(h - 1, Int((Double(h) * (236.0 / 640.0)).rounded())))
+        let yEnd = max(yStart, min(h - 1, Int((Double(h) * (332.0 / 640.0)).rounded())))
+        for y in yStart...yEnd {
+            for x in xStart...xEnd {
                 let i = (y * w + x) * 4
                 let a = Double(px[i + 3]) / 255.0
                 if a <= 0.01 { continue }

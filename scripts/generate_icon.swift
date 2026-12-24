@@ -17,35 +17,89 @@ guard let ctx = CGContext(
     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
 ) else { fatalError("CGContext failed") }
 
+ctx.interpolationQuality = .high
+
 let rect = CGRect(x: 0, y: 0, width: size, height: size)
-let squircle = CGPath(roundedRect: rect.insetBy(dx: 56, dy: 56), cornerWidth: 220, cornerHeight: 220, transform: nil)
+let squircleRect = rect.insetBy(dx: 72, dy: 72)
+let squircle = CGPath(roundedRect: squircleRect, cornerWidth: 204, cornerHeight: 204, transform: nil)
+
+ctx.saveGState()
 ctx.addPath(squircle)
 ctx.clip()
 
-let colors = [
-    CGColor(red: 0.09, green: 0.12, blue: 0.18, alpha: 1.0),
-    CGColor(red: 0.06, green: 0.08, blue: 0.13, alpha: 1.0)
+// Luminous Apple-style morning sky -> pearl white -> warm champagne mist gradient
+let bgColors = [
+    CGColor(red: 0.82, green: 0.90, blue: 0.98, alpha: 1.0), // airy morning sky top
+    CGColor(red: 0.95, green: 0.97, blue: 0.995, alpha: 1.0), // clean pearl center
+    CGColor(red: 0.95, green: 0.90, blue: 0.83, alpha: 1.0)  // subtle warm champagne bottom
 ] as CFArray
-if let grad = CGGradient(colorsSpace: cs, colors: colors, locations: [0.0, 1.0]) {
-    ctx.drawLinearGradient(grad, start: CGPoint(x: 0, y: size), end: CGPoint(x: size, y: 0), options: [])
+if let grad = CGGradient(colorsSpace: cs, colors: bgColors, locations: [0.0, 0.56, 1.0]) {
+    ctx.drawLinearGradient(
+        grad,
+        start: CGPoint(x: CGFloat(size) * 0.5, y: squircleRect.maxY),
+        end: CGPoint(x: CGFloat(size) * 0.5, y: squircleRect.minY),
+        options: []
+    )
 }
 
+// Soft top-left sunlit studio bloom (startRadius = 0 so no center hole)
+let bloomColors = [
+    CGColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 0.58),
+    CGColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 0.0)
+] as CFArray
+if let bloom = CGGradient(colorsSpace: cs, colors: bloomColors, locations: [0.0, 1.0]) {
+    let pt = CGPoint(x: CGFloat(size) * 0.30, y: CGFloat(size) * 0.80)
+    ctx.drawRadialGradient(bloom, startCenter: pt, startRadius: 0, endCenter: pt, endRadius: 500, options: [.drawsBeforeStartLocation])
+}
+
+// Soft floating contact shadow ellipse beneath the robot (startRadius = 0)
+let shadowColors = [
+    CGColor(red: 0.24, green: 0.30, blue: 0.42, alpha: 0.22),
+    CGColor(red: 0.24, green: 0.30, blue: 0.42, alpha: 0.0)
+] as CFArray
+if let shadowGrad = CGGradient(colorsSpace: cs, colors: shadowColors, locations: [0.0, 1.0]) {
+    ctx.saveGState()
+    ctx.translateBy(x: CGFloat(size) * 0.5, y: 196)
+    ctx.scaleBy(x: 1.0, y: 0.24)
+    ctx.drawRadialGradient(shadowGrad, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 215, options: [.drawsBeforeStartLocation])
+    ctx.restoreGState()
+}
+
+// Draw Morning Capsule Bot centered with soft 3D lift shadow so white ceramic pops cleanly
 if !spritePath.isEmpty,
    let img = NSImage(contentsOfFile: spritePath)?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-    ctx.draw(img, in: CGRect(x: 150, y: 90, width: 724, height: 860))
+    let targetBox: CGFloat = 770
+    let iw = CGFloat(img.width)
+    let ih = CGFloat(img.height)
+    let scale = min(targetBox / iw, targetBox / ih)
+    let dw = iw * scale
+    let dh = ih * scale
+    let dx = (CGFloat(size) - dw) / 2.0
+    let dy = (CGFloat(size) - dh) / 2.0 + 18.0
+
+    ctx.saveGState()
+    ctx.setShadow(
+        offset: CGSize(width: 0, height: -20),
+        blur: 38,
+        color: CGColor(red: 0.16, green: 0.22, blue: 0.34, alpha: 0.22)
+    )
+    ctx.draw(img, in: CGRect(x: dx, y: dy, width: dw, height: dh))
+    ctx.restoreGState()
 }
 
-// Little orange alert pill badge top-right
-ctx.setFillColor(CGColor(red: 1.0, green: 0.56, blue: 0.10, alpha: 1.0))
-ctx.fillEllipse(in: CGRect(x: 700, y: 700, width: 170, height: 170))
-ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
-ctx.fill(CGRect(x: 754, y: 745, width: 22, height: 80))
-ctx.fill(CGRect(x: 794, y: 745, width: 22, height: 80))
+// Subtle inner glass highlight bevel
+let innerSquircle = CGPath(roundedRect: squircleRect.insetBy(dx: 3, dy: 3), cornerWidth: 201, cornerHeight: 201, transform: nil)
+ctx.addPath(innerSquircle)
+ctx.setStrokeColor(CGColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 0.85))
+ctx.setLineWidth(5)
+ctx.strokePath()
 
-ctx.resetClip()
+ctx.restoreGState()
+
+// Hairline neutral edge for clean definition on white Finder backgrounds
 ctx.addPath(squircle)
-ctx.setStrokeColor(CGColor(red: 0.25, green: 0.82, blue: 0.98, alpha: 0.55))
-ctx.setLineWidth(10)
+ctx.setStrokeColor(CGColor(red: 0.62, green: 0.68, blue: 0.78, alpha: 0.32))
+ctx.setLineWidth(3)
 ctx.strokePath()
 
 guard let cg = ctx.makeImage(),

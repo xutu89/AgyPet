@@ -6,16 +6,17 @@
 
 <p>
   <img src="https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-0F172A?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+">
-  <img src="https://img.shields.io/badge/Native%20Binary-556%20KB-0284C7?style=flat-square" alt="556 KB Native Binary">
-  <img src="https://img.shields.io/badge/RAM-~31%20MB-0284C7?style=flat-square" alt="~31 MB RAM">
-  <img src="https://img.shields.io/badge/Network-0%20Connections-059669?style=flat-square" alt="0 Network Connections">
-  <img src="https://img.shields.io/badge/Tests-10%2F10%20PASS-2563EB?style=flat-square" alt="10/10 Tests">
+  <img src="https://img.shields.io/badge/App%20Size-2.7%20MB-0284C7?style=flat-square" alt="2.7 MB App">
+  <img src="https://img.shields.io/badge/RAM-~26%20MB-0284C7?style=flat-square" alt="~26 MB RAM">
+  <img src="https://img.shields.io/badge/Network-0%20Telemetry%20%2F%20Offline-059669?style=flat-square" alt="0 Network">
+  <img src="https://img.shields.io/badge/Tests-11%2F11%20PASS-2563EB?style=flat-square" alt="11/11 Tests">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-slate?style=flat-square" alt="MIT License"></a>
 </p>
 
 <p>
   <a href="https://github.com/xutu89/AgyPet/releases/latest"><strong>⬇️ 下载 v1.0.0 安装包 (.dmg)</strong></a> ·
-  <a href="#-桌面实机效果">效果预览</a> ·
+  <a href="#-点击动态效果演示">动态演示</a> ·
+  <a href="#-8-款造型每-10-分钟随机换装">8 款造型</a> ·
   <a href="#-30-秒上手">快速安装</a> ·
   <a href="#-english-summary">English</a>
 </p>
@@ -23,6 +24,21 @@
 <img src="docs/screenshots/hero_banner.png" alt="反重力桌宠 AgyPet 三态展示" width="100%">
 
 </div>
+
+---
+
+## 🎬 点击动态效果演示
+
+内置 **18 套点击专属互动动作**（连点必不重复），仅在点击播放动画的 1–1.8 秒内运行 `30Hz`，动作结束立刻退回 `1Hz` 零重绘静息态：
+
+<div align="center">
+  <img src="docs/screenshots/click_effects_demo.gif" alt="AgyPet 点击动态效果演示" width="380">
+  <br>
+  <sub>▶️ <a href="docs/screenshots/click_effects_demo.mp4"><strong>观看高清 MP4 演示视频 (640×640 · 30fps · 675 KB)</strong></a></sub>
+</div>
+
+- **新增 8 套动作**：🚀 火箭冲天 / 🫧 Q 弹果冻 / 🛸 ∞ 字巡航 / 🌪️ 1080° 龙卷陀螺 / 🫡 优雅鞠躬 / 🫣 害羞躲闪 / 🎉 礼花爆发 / 💫 晃晕星星
+- **经典动作库**：后空翻 / 前空翻 / 720° 二连翻 / 360° 转身 / 三连跳应援 / 欢乐热舞 / 挥手致意 / 爱心雨 / 巡航滑行 / 探头张望 / 犯困打盹
 
 ---
 
@@ -34,23 +50,30 @@
 | :--- | :---: | :---: | :---: |
 | **授权卡点检测** | 肉眼轮询 | 仅装饰 / 无感知 | **✅ 覆盖终端 `WAITING`、`Submit` 上传、`ask_question`** |
 | **假完成误报** | — | — | **✅ WAL 只读防丢帧 + 连续 5 秒空闲防抖** |
-| **体积 / 内存** | — | 150–300 MB / 300 MB+ | **✅ 原生 556 KB / 内存 ~31 MB（`.dmg` 2.1 MB）** |
-| **联网与隐私** | — | 常带统计或云资源 | **✅ 核心监测 0 联网（手动锁肤零网络；自动天气 30 分钟查一次）** |
-| **陪伴感** | 无 | 固定呆板循环 | **✅ 5 款天气自适应皮肤 + 360°/720° 空翻 + 175 条僚机台词** |
+| **体积 / 内存** | — | 150–300 MB / 300 MB+ | **✅ `.app` 2.7 MB / 内存 ~26 MB（`.dmg` 2.4 MB）** |
+| **联网与隐私** | — | 常带统计或云资源 | **✅ 100% 纯本地零联网（无后台请求）** |
+| **陪伴感** | 无 | 固定呆板循环 | **✅ 8 款造型 10 分钟随机轮换 + 18 套点击动作 + 175 条台词** |
 
 ### 三个硬核亮点
 
 - **不漏报任何隐蔽卡点**：不仅捕获标准 `status=9 (WAITING)` 终端命令拦截，还精准识别运行态（`status=2`）下的 `ask_question` 选项提问、Browser 子代理 `setInputFiles` 待点 `Submit` 上传确认及浏览器阻塞，并自动溯源显示父对话标题。
-- **零闪断、零假报完成**：针对 SQLite WAL 并发写设计的 `PRAGMA query_only = ON` 安全只读引擎 + 瞬态丢帧保护 + **连续 5 秒空闲防抖**，彻底告别长任务编译途中的假「已完成」弹窗。
-- **极轻原生 & 克制不油腻**：纯 Swift / SwiftUI 原生编译（零 Electron）；内置 **5 款天气自适应阳极氧化皮肤**（晴空香槟金 / 极地陶瓷白 / 雨雾冰川蓝 / 霜晶极光青 / 雷暴星河紫）与 **175 条不重复老搭子台词**（不撒娇、不油腻，随时可一键切到「静默值守」或离线锁定皮肤）。
+- **零闪断、零假报完成**：针对 SQLite WAL 并发写设计的 `PRAGMA query_only = ON` 安全只读引擎 + mtime 缓存 + 瞬态丢帧保护 + **连续 5 秒空闲防抖**，彻底告别长任务编译途中的假「已完成」弹窗。
+- **极轻原生 & 克制低占用**：纯 Swift / SwiftUI 原生编译（零 Electron）；单实例防重复启动、透明区域点击穿透、锁屏自动停表、静息 `1Hz` 零重绘（单图按需解码，切走立刻释放上一张）。
 
 ---
 
-## 🌤️ 天气自适应皮肤
+## 🎭 8 款造型（每 10 分钟随机换装）
 
-默认自动按本机所在城市实时天气换装（内置国内 IP 定位绕开海外代理误判，每 30 分钟静默刷新一次）；右键菜单 → **`🌤️ 天气皮肤`** 可随时一键预览或离线锁定任意一款（锁定时零网络请求）。
+原独立「天气皮肤」已全部融入统一的 **8 款桌宠造型池**，启动时随机登场，之后每 **10 分钟** 自动随机切换且**必不连庄**；右键菜单 → **`🎭 桌宠造型`** 可随时 `🔀 立即随机换一款` 或手动锁定任意一款：
 
-<img src="docs/screenshots/weather_skins.png" alt="AgyPet 5 款天气自适应皮肤" width="100%">
+- **3D 潮玩系列（3 款，Vision 精细去背）**：
+  - `☀️ 晨光胶囊机`（白瓷暖金 · 同时也是新版浅色 macOS App 图标）
+  - `❄️ 薄荷机甲猫`（透壳银铝）
+  - `⚡ 夜航悬浮球`（暗钛光环）
+- **经典特工装甲系列（5 款，按需单款渲染）**：
+  - `☁️ 原版特工`（极地陶瓷白）/ `☀️ 曜金特工`（晴空香槟金）/ `🌧️ 深海特工`（雨雾冰川蓝）/ `❄️ 极光特工`（霜晶极光青）/ `⚡ 星河特工`（雷暴星河紫）
+
+> 每种氛围均配有静态高辨识度光环与角标（☀️ 日冕小太阳 / ☁️ 冰蓝云章 / 🌧️ 能量雨盾 / ❄️ 六角冰晶 / ⚡ 闪电角标），**0 额外帧动画开销**。
 
 ---
 
@@ -73,8 +96,6 @@
   </tr>
 </table>
 
-> 截图由项目内 [scripts/render_screenshots.swift](scripts/render_screenshots.swift) 直接渲染真实 `PetFloatingView` SwiftUI 视图并合成暗色代码编辑器背景，不含任何个人桌面数据。
-
 ---
 
 ## ⚡ 30 秒上手
@@ -85,9 +106,9 @@
 
 ### 交互速览
 
-- **左键单击**：逗它翻跟头 / 刷台词（连点 3 次触发 QPS 压测彩蛋；有橙色提醒时单击**直达 Antigravity**）
-- **左键拖拽**：随意摆放到屏幕任意角落，自动记住位置
-- **右键 / 菜单栏 `🤖`**：预览授权提醒、呼叫僚机、切换互动频率（**高频搭子 / 沉稳僚机 / 静默值守**）、调整大小（`0.75x` / `1.0x` / `1.3x`）
+- **左键单击**：触发随机互动动作 / 刷台词（18 套动作防连庄；连点 3 次触发彩蛋；有橙色提醒时单击**直达 Antigravity**）
+- **左键拖拽**：随意摆放到多显示器任意角落，自动记住屏幕与位置（透明空白区域鼠标直接穿透，不遮挡底层 IDE 操作）
+- **右键 / 菜单栏 `🤖`**：**8 款造型切换 / 立即随机换装**、预览授权提醒、**忽略当前提醒 / 暂停提醒 30 分钟**、切换互动频率（**轻量搭子 约5分钟 / 沉稳僚机 约10分钟 / 静默值守**）、**开机自启动**、可选**系统通知提醒**、调整大小（`0.75x` / `1.0x` / `1.3x`）
 
 ---
 
@@ -97,8 +118,8 @@
 
 ```bash
 git clone https://github.com/xutu89/AgyPet.git && cd AgyPet
-bash scripts/build_release.sh   # 自动跑完 10 项监测/天气回归测试并产出 .app + .dmg
-open "release/反重力桌宠.app"
+bash scripts/build_release.sh   # 自动跑完 11 项回归测试并产出 .app + .dmg（打包后清理散落 .app）
+open "release/AgyPet-v1.0.0-macOS-arm64.dmg"
 ```
 
 ### 零联网自证
@@ -113,7 +134,7 @@ lsof -i -a -p "$(pgrep -x AgyPet)"   # 输出为空，0 端口监听 / 0 外联
 
 **AgyPet** is an ultra-lightweight native macOS (`arm64`, SwiftUI) floating desktop pet built exclusively for **Google Antigravity**.
 
-- **Zero-network read-only watcher**: Monitors `~/.gemini/antigravity/` via WAL-safe SQLite (`PRAGMA query_only = ON`), catching `WAITING` shell gates, `ask_question` prompts, and stalled browser `setInputFiles` / `Submit` uploads—with parent-conversation attribution and a 5-second idle debounce to prevent false completion alerts.
-- **Tiny footprint**: **556 KB** native executable, **~31 MB** physical memory, **0** network connections, **2.1 MB** `.dmg` release.
-- **Minimal cyber wingman**: Crisp pearl-white & ice-cyan industrial sprite switching to amber-orange on alerts, autonomous 360°/720° flips, and 150 non-repeating developer-friendly companion lines (plus a Quiet mode).
-- **Verified**: `bash scripts/build_release.sh` runs 8/8 SQLite/WAL tests before packaging. MIT licensed.
+- **Read-only WAL watcher**: Monitors `~/.gemini/antigravity/` via WAL-safe SQLite (`PRAGMA query_only = ON`) with mtime caching, catching `WAITING` shell gates, `ask_question` prompts, and stalled browser `setInputFiles` / `Submit` uploads—with parent-conversation attribution and a 5-second idle debounce.
+- **100% offline & ultra-low overhead**: Native `arm64` bundle (`2.7 MB`, `~26 MB` RAM, zero network connections), single-instance guard, smart transparent click-through (flipped-coordinate safe), multi-monitor position memory, screen-sleep pause, and `1Hz` zero-redraw resting cadence (30Hz only during active clicks/alerts).
+- **8 unified styles, rotating every 10 minutes**: 3 custom 3D designer-toy robots (Morning Capsule Bot, Mint Mecha Cat, Night Orbit Sphere) + 5 lazily-rendered classic armor skins, paired with crisp static ambient aura badges and 18 non-repeating interactive click animations ([watch demo video](docs/screenshots/click_effects_demo.mp4)).
+- **Verified**: `bash scripts/build_release.sh` runs `11/11` isolated SQLite/WAL, weather-mapping, and rotation-pool tests before packaging. MIT licensed.

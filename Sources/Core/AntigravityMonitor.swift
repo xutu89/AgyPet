@@ -73,10 +73,24 @@ private struct SummaryRow {
     let notFullyIdle: Bool
 }
 
+private struct ConvInspectionCacheKey: Equatable {
+    let dbMtime: Date?
+    let walMtime: Date?
+    let status: String
+    let notFullyIdle: Bool
+}
+
+private struct ConvInspectionCacheValue {
+    let key: ConvInspectionCacheKey
+    let cachedHeadline: String?
+    let needsLiveRecheck: Bool
+}
+
 public final class AntigravityMonitor: @unchecked Sendable {
     public let antigravityDir: URL
     private let lock = NSLock()
     private var runningStepFirstSeen: [String: Date] = [:]
+    private var convCache: [String: ConvInspectionCacheValue] = [:]
 
     /// Protobuf CortexStepStatus integer values
     public static let pendingStepStatusCode: Int32 = 1
@@ -176,6 +190,7 @@ public final class AntigravityMonitor: @unchecked Sendable {
         var rootTitle: [String: String] = [:]
         var orderedRoots: [String] = []
         var liveRunningKeys: Set<String> = []
+        var seenCacheIds: Set<String> = []
 
         for row in candidates {
             let root = resolveRoot(for: row)
@@ -191,21 +206,50 @@ public final class AntigravityMonitor: @unchecked Sendable {
 
             let convDbPath = convsDir.appendingPathComponent("\(row.id).db").path
             guard FileManager.default.fileExists(atPath: convDbPath) else { continue }
+            seenCacheIds.insert(row.id)
 
-            let fileIdleSeconds: TimeInterval
-            if let lastWrite = latestWriteDate(convId: row.id) {
-                fileIdleSeconds = max(0, now.timeIntervalSince(lastWrite))
+            let (dbMtime, walMtime) = writeDates(convId: row.id)
+            let cacheKey = ConvInspectionCacheKey(
+                dbMtime: dbMtime,
+                walMtime: walMtime,
+                status: row.status,
+                notFullyIdle: row.notFullyIdle
+            )
+
+            lock.lock()
+            let cached = convCache[row.id]
+            lock.unlock()
+
+            let headline: String?
+            if let cached = cached, cached.key == cacheKey, !cached.needsLiveRecheck {
+                headline = cached.cachedHeadline
             } else {
-                fileIdleSeconds = 0
+                let lastWrite: Date?
+                switch (dbMtime, walMtime) {
+                case (let a?, let b?): lastWrite = max(a, b)
+                case (let a?, nil): lastWrite = a
+                case (nil, let b?): lastWrite = b
+                case (nil, nil): lastWrite = nil
+                }
+                let fileIdleSeconds = lastWrite.map { max(0, now.timeIntervalSince($0)) } ?? 0
+                let (foundHeadline, hasPendingInteractive) = inspectWaitingStep(
+                    convId: row.id,
+                    dbPath: convDbPath,
+                    fileIdleSeconds: fileIdleSeconds,
+                    now: now,
+                    liveRunningKeys: &liveRunningKeys
+                )
+                headline = foundHeadline
+                lock.lock()
+                convCache[row.id] = ConvInspectionCacheValue(
+                    key: cacheKey,
+                    cachedHeadline: foundHeadline,
+                    needsLiveRecheck: hasPendingInteractive
+                )
+                lock.unlock()
             }
 
-            if let headline = inspectWaitingStep(
-                convId: row.id,
-                dbPath: convDbPath,
-                fileIdleSeconds: fileIdleSeconds,
-                now: now,
-                liveRunningKeys: &liveRunningKeys
-            ) {
+            if let headline = headline {
                 if rootWaitingHeadline[root.id] == nil {
                     rootWaitingHeadline[root.id] = headline
                 }
@@ -213,9 +257,12 @@ public final class AntigravityMonitor: @unchecked Sendable {
             }
         }
 
-        // Prune first-seen timestamps for steps no longer running
+        // Prune first-seen timestamps and file cache for conversations no longer tracked
         lock.lock()
         runningStepFirstSeen = runningStepFirstSeen.filter { liveRunningKeys.contains($0.key) }
+        if convCache.count > 64 {
+            convCache = convCache.filter { seenCacheIds.contains($0.key) }
+        }
         lock.unlock()
 
         var waitingItems: [ConversationStatusItem] = []
@@ -271,17 +318,18 @@ public final class AntigravityMonitor: @unchecked Sendable {
         fileIdleSeconds: TimeInterval,
         now: Date,
         liveRunningKeys: inout Set<String>
-    ) -> String? {
-        guard let db = openReadOnly(dbPath: dbPath) else { return nil }
+    ) -> (headline: String?, needsLiveRecheck: Bool) {
+        guard let db = openReadOnly(dbPath: dbPath) else { return (nil, true) }
         defer { sqlite3_close(db) }
 
         let sql = "SELECT idx, step_type, status, length(permissions), step_payload FROM steps ORDER BY idx DESC LIMIT 10;"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let prepared = stmt else {
-            return nil
+            return (nil, true)
         }
         defer { sqlite3_finalize(prepared) }
 
+        var needsRecheck = false
         while sqlite3_step(prepared) == SQLITE_ROW {
             let idx = sqlite3_column_int(prepared, 0)
             let status = sqlite3_column_int(prepared, 2)
@@ -297,7 +345,7 @@ public final class AntigravityMonitor: @unchecked Sendable {
             // Rule A: Explicit WAITING (status=9) or populated permissions blob -> immediate trigger
             if status == Self.waitingStepStatusCode
                 || ((status == Self.pendingStepStatusCode || status == Self.runningStepStatusCode || status == Self.queuedStepStatusCode) && permLen > 0) {
-                return explicitWaitingHeadline(for: toolName)
+                return (explicitWaitingHeadline(for: toolName), false)
             }
 
             // Rule B: In-flight interactive tool calls that remain status=2 while waiting for user Submit
@@ -319,7 +367,7 @@ public final class AntigravityMonitor: @unchecked Sendable {
                 let stalledSeconds = max(inMemorySeconds, fileIdleSeconds)
 
                 if toolName == "ask_question" {
-                    return "💬 AI 提了个问题等你选"
+                    return ("💬 AI 提了个问题等你选", false)
                 }
 
                 if toolName == "webview_browser" {
@@ -328,15 +376,17 @@ public final class AntigravityMonitor: @unchecked Sendable {
                         || argsSnippet.contains("filechooser")
                         || argsSnippet.contains("browser_sandbox/uploads")
                     if isUploadCall && stalledSeconds >= 4.0 {
-                        return "📤 等你点 Submit 传文件"
+                        return ("📤 等你点 Submit 传文件", false)
                     }
                     if stalledSeconds >= 20.0 {
-                        return "🌐 浏览器子代理等你放行"
+                        return ("🌐 浏览器子代理等你放行", false)
                     }
+                    // Keep rechecking because stalledSeconds advances even when mtime doesn't change
+                    needsRecheck = true
                 }
             }
         }
-        return nil
+        return (nil, needsRecheck)
     }
 
     private func explicitWaitingHeadline(for toolName: String) -> String {
@@ -411,12 +461,17 @@ public final class AntigravityMonitor: @unchecked Sendable {
         return (toolName, printable)
     }
 
-    private func latestWriteDate(convId: String) -> Date? {
+    private func writeDates(convId: String) -> (Date?, Date?) {
         let fm = FileManager.default
         let dbPath = antigravityDir.appendingPathComponent("conversations/\(convId).db").path
         let walPath = dbPath + "-wal"
         let dbDate = (try? fm.attributesOfItem(atPath: dbPath)[.modificationDate]) as? Date
         let walDate = (try? fm.attributesOfItem(atPath: walPath)[.modificationDate]) as? Date
+        return (dbDate, walDate)
+    }
+
+    private func latestWriteDate(convId: String) -> Date? {
+        let (dbDate, walDate) = writeDates(convId: convId)
         switch (dbDate, walDate) {
         case (let a?, let b?): return max(a, b)
         case (let a?, nil): return a

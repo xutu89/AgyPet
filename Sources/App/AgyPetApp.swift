@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Combine
+import ServiceManagement
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -13,6 +14,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let posYKey = "petOriginY_v2"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Ensure only one AgyPet instance can run even if launched from different paths
+        if let bundleId = Bundle.main.bundleIdentifier {
+            let currentPid = ProcessInfo.processInfo.processIdentifier
+            let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleId)
+                .filter { $0.processIdentifier != currentPid }
+            if !others.isEmpty {
+                NSApp.terminate(nil)
+                return
+            }
+        }
+
         NSApp.setActivationPolicy(.accessory)
         setupMenuBar()
         setupFloatingPanel()
@@ -45,6 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hosting.frame = NSRect(origin: .zero, size: size)
         hosting.autoresizingMask = [.width, .height]
 
+        hosting.shouldAcceptHit = { [weak self, weak hosting] localPt in
+            guard let self = self, let hosting = hosting else { return true }
+            return self.viewModel.isPointInInteractiveRegion(localPt, panelSize: hosting.bounds.size)
+        }
         hosting.onHoverChanged = { [weak self] hovering in
             self?.viewModel.isHovering = hovering
         }
@@ -88,15 +104,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func loadInitialOrigin(size: NSSize) -> NSPoint {
-        let screenFrame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let screens = NSScreen.screens
+        let fallbackFrame = NSScreen.main?.visibleFrame
+            ?? screens.first?.visibleFrame
+            ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         if UserDefaults.standard.object(forKey: posXKey) != nil {
-            let x = UserDefaults.standard.double(forKey: posXKey)
-            let y = UserDefaults.standard.double(forKey: posYKey)
-            let clampedX = max(screenFrame.minX, min(screenFrame.maxX - size.width, x))
-            let clampedY = max(screenFrame.minY, min(screenFrame.maxY - size.height, y))
-            return NSPoint(x: clampedX, y: clampedY)
+            let saved = NSPoint(
+                x: UserDefaults.standard.double(forKey: posXKey),
+                y: UserDefaults.standard.double(forKey: posYKey)
+            )
+            let savedRect = NSRect(origin: saved, size: size)
+            // Keep position on whichever monitor currently contains its center point
+            let center = NSPoint(x: savedRect.midX, y: savedRect.midY)
+            if let matching = screens.first(where: { $0.visibleFrame.contains(center) }) {
+                let vf = matching.visibleFrame
+                return NSPoint(
+                    x: max(vf.minX, min(vf.maxX - size.width, saved.x)),
+                    y: max(vf.minY, min(vf.maxY - size.height, saved.y))
+                )
+            }
+            return NSPoint(
+                x: max(fallbackFrame.minX, min(fallbackFrame.maxX - size.width, saved.x)),
+                y: max(fallbackFrame.minY, min(fallbackFrame.maxY - size.height, saved.y))
+            )
         }
-        return NSPoint(x: screenFrame.maxX - size.width - 20, y: screenFrame.minY + 16)
+        return NSPoint(x: fallbackFrame.maxX - size.width - 20, y: fallbackFrame.minY + 16)
     }
 
     private func saveOrigin(_ origin: NSPoint) {
@@ -159,12 +191,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         openItem.target = self
         menu.addItem(openItem)
 
+        if viewModel.displayMood.isWaitingAuth {
+            let dismissItem = NSMenuItem(title: "👌 忽略当前提醒", action: #selector(dismissAlert), keyEquivalent: "")
+            dismissItem.target = self
+            menu.addItem(dismissItem)
+        }
+
+        if viewModel.isSnoozed {
+            let resumeItem = NSMenuItem(title: "🔔 恢复授权提醒", action: #selector(resumeAlerts), keyEquivalent: "")
+            resumeItem.target = self
+            menu.addItem(resumeItem)
+        } else {
+            let snoozeItem = NSMenuItem(title: "🔕 暂停提醒 30 分钟", action: #selector(snooze30Min), keyEquivalent: "")
+            snoozeItem.target = self
+            menu.addItem(snoozeItem)
+        }
+
         menu.addItem(NSMenuItem.separator())
 
         let soundItem = NSMenuItem(title: "提示音提醒", action: #selector(toggleSound), keyEquivalent: "")
         soundItem.state = viewModel.soundEnabled ? .on : .off
         soundItem.target = self
         menu.addItem(soundItem)
+
+        let notifyItem = NSMenuItem(title: "系统通知提醒", action: #selector(toggleNotifications), keyEquivalent: "")
+        notifyItem.state = viewModel.notificationsEnabled ? .on : .off
+        notifyItem.target = self
+        menu.addItem(notifyItem)
+
+        let loginItem = NSMenuItem(title: "开机自启动", action: #selector(toggleLoginItem), keyEquivalent: "")
+        loginItem.state = (SMAppService.mainApp.status == .enabled) ? .on : .off
+        loginItem.target = self
+        menu.addItem(loginItem)
 
         let workItem = NSMenuItem(title: "显示「运行中」气泡", action: #selector(toggleWorkingBubble), keyEquivalent: "")
         workItem.state = viewModel.showWorkingBubble ? .on : .off
@@ -176,43 +234,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         doneItem.target = self
         menu.addItem(doneItem)
 
-        let skinMenu = NSMenu()
-        let weatherHeaderTitle: String
-        if let w = viewModel.latestWeather {
-            weatherHeaderTitle = "📍 实况: \(w.summaryText)"
-        } else if viewModel.skinSelectionRaw == "auto" {
-            weatherHeaderTitle = "📍 实况: 自动获取中…"
-        } else {
-            weatherHeaderTitle = "📍 当前: 手动锁定皮肤（离线）"
+        let hourlyMenu = NSMenu()
+        let currentMode = HourlyBotMode(rawValue: viewModel.hourlyBotModeRaw)
+
+        let autoBotItem = NSMenuItem(title: "🎲 每 10 分钟随机换一款（默认）", action: #selector(selectHourlyBotMode(_:)), keyEquivalent: "")
+        autoBotItem.representedObject = HourlyBotMode.auto.rawValue
+        autoBotItem.state = currentMode == .auto ? .on : .off
+        autoBotItem.target = self
+        hourlyMenu.addItem(autoBotItem)
+
+        let rollNowItem = NSMenuItem(title: "🔀 立即随机换一款", action: #selector(randomizeBotNow), keyEquivalent: "")
+        rollNowItem.target = self
+        hourlyMenu.addItem(rollNowItem)
+
+        hourlyMenu.addItem(NSMenuItem.separator())
+
+        var addedClassicSeparator = false
+        for spec in HourlyBotCatalog.all {
+            if spec.isClassicSeries && !addedClassicSeparator {
+                hourlyMenu.addItem(NSMenuItem.separator())
+                addedClassicSeparator = true
+            }
+            let ready = HourlyBotCatalog.hasSprite(for: spec.hour)
+            var title = ready ? spec.menuTitle : "\(spec.menuTitle) · 待补图"
+            if currentMode == .auto && viewModel.activeHourlyHour == spec.hour {
+                title += " · 当前"
+            }
+            let bi = NSMenuItem(title: title, action: #selector(selectHourlyBotMode(_:)), keyEquivalent: "")
+            bi.representedObject = HourlyBotMode.fixed(spec.hour).rawValue
+            bi.state = currentMode == .fixed(spec.hour) ? .on : .off
+            bi.isEnabled = ready
+            bi.target = self
+            hourlyMenu.addItem(bi)
         }
-        let weatherHeader = NSMenuItem(title: weatherHeaderTitle, action: nil, keyEquivalent: "")
-        weatherHeader.isEnabled = false
-        skinMenu.addItem(weatherHeader)
-
-        let refreshWeatherItem = NSMenuItem(title: "🔄 立即刷新实时天气", action: #selector(refreshWeatherNow), keyEquivalent: "")
-        refreshWeatherItem.target = self
-        skinMenu.addItem(refreshWeatherItem)
-
-        skinMenu.addItem(NSMenuItem.separator())
-
-        let autoSkinItem = NSMenuItem(title: "🌍 自动跟随实时天气 (默认)", action: #selector(selectSkinMode(_:)), keyEquivalent: "")
-        autoSkinItem.representedObject = "auto"
-        autoSkinItem.state = viewModel.skinSelectionRaw == "auto" ? .on : .off
-        autoSkinItem.target = self
-        skinMenu.addItem(autoSkinItem)
-
-        skinMenu.addItem(NSMenuItem.separator())
-
-        for skin in WeatherSkin.allCases {
-            let si = NSMenuItem(title: skin.menuTitle, action: #selector(selectSkinMode(_:)), keyEquivalent: "")
-            si.representedObject = skin.rawValue
-            si.state = viewModel.skinSelectionRaw == skin.rawValue ? .on : .off
-            si.target = self
-            skinMenu.addItem(si)
-        }
-        let skinRoot = NSMenuItem(title: "🌤️ 天气皮肤", action: nil, keyEquivalent: "")
-        skinRoot.submenu = skinMenu
-        menu.addItem(skinRoot)
+        let readyCount = HourlyBotCatalog.all.filter { HourlyBotCatalog.hasSprite(for: $0.hour) }.count
+        let hourlyRoot = NSMenuItem(title: "🎭 桌宠造型（\(readyCount) 款 · 10 分钟随机）", action: nil, keyEquivalent: "")
+        hourlyRoot.submenu = hourlyMenu
+        menu.addItem(hourlyRoot)
 
         let freqMenu = NSMenu()
         for freq in ProactiveFrequency.allCases {
@@ -264,14 +322,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewModel.greetUserNow()
     }
 
-    @objc private func refreshWeatherNow() {
-        viewModel.refreshWeather(showFeedback: true)
+    @objc private func selectHourlyBotMode(_ sender: NSMenuItem) {
+        if let raw = sender.representedObject as? String {
+            viewModel.setHourlyBotMode(HourlyBotMode(rawValue: raw))
+        }
     }
 
-    @objc private func selectSkinMode(_ sender: NSMenuItem) {
-        if let raw = sender.representedObject as? String {
-            viewModel.setSkinSelection(SkinSelectionMode(rawValue: raw))
-        }
+    @objc private func randomizeBotNow() {
+        viewModel.randomizeBotNow()
     }
 
     @objc private func changeFrequency(_ sender: NSMenuItem) {
@@ -287,6 +345,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleSound() {
         viewModel.soundEnabled.toggle()
+    }
+
+    @objc private func toggleNotifications() {
+        viewModel.notificationsEnabled.toggle()
+    }
+
+    @objc private func dismissAlert() {
+        viewModel.dismissCurrentAlert()
+    }
+
+    @objc private func snooze30Min() {
+        viewModel.snoozeAlerts(minutes: 30)
+    }
+
+    @objc private func resumeAlerts() {
+        viewModel.snoozeAlerts(minutes: 0)
+    }
+
+    @objc private func toggleLoginItem() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled {
+                try service.unregister()
+                viewModel.showChatBubble("已关闭开机自启动", duration: 3.0)
+            } else {
+                try service.register()
+                viewModel.showChatBubble("已开启开机自启动", duration: 3.0)
+            }
+        } catch {
+            viewModel.showChatBubble("开机自启设置失败（请将 App 移入应用程序目录后重试）", duration: 4.5)
+        }
     }
 
     @objc private func toggleWorkingBubble() {

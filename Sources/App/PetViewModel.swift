@@ -2,11 +2,11 @@ import Foundation
 import AppKit
 import Combine
 import SwiftUI
+import UserNotifications
 
 @MainActor
 public final class PetViewModel: ObservableObject {
     private let monitor = AntigravityMonitor()
-    private let weatherService = WeatherService()
     private let presets = PresetLibrary()
     private let defaults = UserDefaults.standard
     private let pollQueue = DispatchQueue(label: "com.agypet.monitor", qos: .utility)
@@ -16,6 +16,15 @@ public final class PetViewModel: ObservableObject {
     @Published public var soundEnabled: Bool {
         didSet { defaults.set(soundEnabled, forKey: "soundEnabled") }
     }
+    @Published public var notificationsEnabled: Bool {
+        didSet {
+            defaults.set(notificationsEnabled, forKey: "notificationsEnabled")
+            if notificationsEnabled {
+                requestNotificationPermission()
+            }
+        }
+    }
+    @Published public var snoozedUntil: Date? = nil
     @Published public var showWorkingBubble: Bool {
         didSet {
             defaults.set(showWorkingBubble, forKey: "showWorkingBubble_v2")
@@ -50,6 +59,17 @@ public final class PetViewModel: ObservableObject {
             defaults.set(skinSelectionRaw, forKey: "weatherSkinMode")
         }
     }
+    @Published public var hourlyBotModeRaw: String {
+        didSet {
+            defaults.set(hourlyBotModeRaw, forKey: "hourlyBotMode")
+        }
+    }
+    @Published public var activeHourlyHour: Int = HourlyBotCatalog.classicSlot
+    private var loadedHourlyBotHour: Int? = nil
+    private var loadedHourlyBotImage: NSImage? = nil
+    private var loadedClassicPair: WeatherSkinRenderer.SkinPair? = nil
+    private var lazyCompletedWave: NSImage? = nil
+    private var botRotateCountdown: Double = HourlyBotCatalog.rotationIntervalSeconds
     @Published public var activeWeatherSkin: WeatherSkin = .cloudy
     @Published public var latestWeather: WeatherSnapshot? = nil
     @Published public var isHovering: Bool = false
@@ -61,23 +81,29 @@ public final class PetViewModel: ObservableObject {
 
     public var idleImage: NSImage?
     public var alertImage: NSImage?
-    private var skinRenderer: WeatherSkinRenderer?
     public var onScaleChanged: ((Double) -> Void)?
 
+    public var activeHourlySprite: NSImage? {
+        return loadedHourlyBotImage
+    }
+
     public var currentIdleSprite: NSImage? {
-        skinRenderer?.pairs[activeWeatherSkin]?.idle ?? idleImage
+        loadedClassicPair?.idle ?? idleImage
     }
 
     public var currentWaveSprite: NSImage? {
-        skinRenderer?.pairs[activeWeatherSkin]?.wave ?? idleImage
+        loadedClassicPair?.wave ?? idleImage
     }
 
     public var urgentAlertSprite: NSImage? {
-        skinRenderer?.urgentAlert ?? alertImage ?? idleImage
+        alertImage ?? idleImage
     }
 
     public var completedWaveSprite: NSImage? {
-        skinRenderer?.completedWave ?? currentWaveSprite
+        if lazyCompletedWave == nil, let alert = alertImage {
+            lazyCompletedWave = WeatherSkinRenderer.renderCompletedWave(alertBase: alert)
+        }
+        return lazyCompletedWave ?? currentWaveSprite
     }
 
     private var liveMood: PetMood = .idle
@@ -88,20 +114,28 @@ public final class PetViewModel: ObservableObject {
     private var completedMoodOverride: PetMood?
     private var pollTimer: Timer?
     private var animTimer: Timer?
+    private var animTimerInterval: TimeInterval = 0
+    private var pollTimerInterval: TimeInterval = 0
     private var weatherTimer: Timer?
     private var demoWorkItem: DispatchWorkItem?
     private var completedWorkItem: DispatchWorkItem?
     private var chatWorkItem: DispatchWorkItem?
+    private var dismissedAlertIds: Set<String> = []
+    private var lastAlertSoundTime: Date = .distantPast
+    private var animTickCounter: Int = 0
+    private var isScreenAsleep: Bool = false
+    private var sleepObservers: [NSObjectProtocol] = []
 
     private var trickElapsed: Double = 0
     private var trickDuration: Double = 1.0
-    private var nextTrickCountdown: Double = 5.5
-    private var nextCareCountdown: Double = 10.0
+    private var nextTrickCountdown: Double = 300.0
+    private var nextCareCountdown: Double = 300.0
     private var idleDuration: Double = 0
     private var recentClickTimestamps: [Date] = []
 
     public init() {
         self.soundEnabled = defaults.object(forKey: "soundEnabled") as? Bool ?? true
+        self.notificationsEnabled = defaults.object(forKey: "notificationsEnabled") as? Bool ?? false
         self.showWorkingBubble = defaults.object(forKey: "showWorkingBubble_v2") as? Bool ?? true
         self.showCompletedBubble = defaults.object(forKey: "showCompletedBubble_v2") as? Bool ?? true
         let freqRaw = defaults.string(forKey: "proactiveFreq") ?? ProactiveFrequency.lively.rawValue
@@ -113,16 +147,27 @@ public final class PetViewModel: ObservableObject {
         if case .fixed(let lockedSkin) = SkinSelectionMode(rawValue: savedSkinMode) {
             self.activeWeatherSkin = lockedSkin
         }
+        let savedBotMode = defaults.string(forKey: "hourlyBotMode") ?? HourlyBotMode.auto.rawValue
+        self.hourlyBotModeRaw = savedBotMode
 
         self.idleImage = Self.loadBundledImage(named: "pet_idle")
         self.alertImage = Self.loadBundledImage(named: "pet_alert")
-        if let idle = self.idleImage, let alert = self.alertImage {
-            self.skinRenderer = WeatherSkinRenderer(idleBase: idle, alertBase: alert)
+        let initialBotMode = HourlyBotMode(rawValue: savedBotMode)
+        switch initialBotMode {
+        case .auto:
+            self.botRotateCountdown = HourlyBotCatalog.rotationIntervalSeconds
+            let startSlot = HourlyBotCatalog.randomReadySlot(excluding: nil)
+            self.applyBotSlot(startSlot, announce: false, userInitiated: false)
+        case .fixed(let slot):
+            self.applyBotSlot(slot, announce: false, userInitiated: false)
         }
 
+        if self.notificationsEnabled {
+            requestNotificationPermission()
+        }
+        registerSleepObservers()
         startMonitoring()
         startAnimationTimer()
-        startWeatherMonitoring()
 
         // Lively entrance flip + warm time-aware greeting immediately on launch
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
@@ -144,78 +189,185 @@ public final class PetViewModel: ObservableObject {
         return NSImage(contentsOfFile: devPath)
     }
 
-    public func startWeatherMonitoring() {
-        weatherTimer?.invalidate()
-        if skinSelectionRaw == "auto" {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-                self?.refreshWeather(showFeedback: false)
-            }
-        }
-        let timer = Timer(timeInterval: 1800.0, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self = self, self.skinSelectionRaw == "auto" else { return }
-                self.refreshWeather(showFeedback: false)
-            }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        weatherTimer = timer
-    }
-
-    public func setSkinSelection(_ mode: SkinSelectionMode) {
-        skinSelectionRaw = mode.rawValue
+    public func setHourlyBotMode(_ mode: HourlyBotMode) {
+        hourlyBotModeRaw = mode.rawValue
         switch mode {
         case .auto:
-            refreshWeather(showFeedback: true)
-        case .fixed(let skin):
-            activeWeatherSkin = skin
-            triggerTrick(.spin360)
-            showChatBubble("\(skin.emoji) 已切换「\(skin.shortName)」皮肤（离线锁定）", duration: 4.5)
+            botRotateCountdown = HourlyBotCatalog.rotationIntervalSeconds
+            let next = HourlyBotCatalog.randomReadySlot(excluding: loadedHourlyBotHour)
+            applyBotSlot(next, announce: true, userInitiated: true)
+        case .fixed(let slot):
+            if !HourlyBotCatalog.hasSprite(for: slot) {
+                showChatBubble("该造型资源缺失，暂时回退原版显示", duration: 4.0)
+                applyBotSlot(HourlyBotCatalog.classicSlot, announce: false, userInitiated: true)
+                return
+            }
+            applyBotSlot(slot, announce: true, userInitiated: true)
         }
     }
 
-    public func refreshWeather(showFeedback: Bool) {
-        let svc = weatherService
-        Task { [weak self] in
-            guard let snap = await svc.fetchLiveWeather() else {
-                await MainActor.run {
-                    if showFeedback {
-                        self?.showChatBubble("📡 暂时没拉到实时天气，稍后再试", duration: 3.8)
-                    }
-                }
-                return
+    public func randomizeBotNow() {
+        hourlyBotModeRaw = HourlyBotMode.auto.rawValue
+        botRotateCountdown = HourlyBotCatalog.rotationIntervalSeconds
+        let next = HourlyBotCatalog.randomReadySlot(excluding: loadedHourlyBotHour)
+        applyBotSlot(next, announce: false, userInitiated: true)
+        if !displayMood.isWaitingAuth {
+            triggerTrick(.spin360)
+            if let spec = HourlyBotCatalog.spec(for: next) {
+                showChatBubble("🎲 随机登场：\(spec.emoji) \(spec.name)（\(spec.styleLabel)）", duration: 4.0)
             }
-            await MainActor.run {
-                guard let self = self else { return }
-                let oldSkin = self.activeWeatherSkin
-                self.latestWeather = snap
-                if self.skinSelectionRaw == "auto" {
-                    self.activeWeatherSkin = snap.skin
-                    if showFeedback || oldSkin != snap.skin {
-                        let tempInt = Int(snap.temperatureC.rounded())
-                        self.triggerTrick(.spin360)
-                        self.showChatBubble("\(snap.skin.emoji) \(snap.city) \(tempInt)°C \(snap.conditionText) · 已换「\(snap.skin.shortName)」", duration: 5.0)
-                    }
-                } else if showFeedback {
-                    let tempInt = Int(snap.temperatureC.rounded())
-                    self.showChatBubble("📍 实况 \(snap.city) \(tempInt)°C \(snap.conditionText)（当前手动锁定皮肤）", duration: 4.8)
-                }
+        }
+    }
+
+    /// Keeps at most 1 active style decoded in memory (either 1 3D PNG or 1 anodized classic pair).
+    private func applyBotSlot(_ slot: Int, announce: Bool, userInitiated: Bool) {
+        let spec = HourlyBotCatalog.spec(for: slot) ?? HourlyBotCatalog.all.first!
+        let alreadyLoaded = (loadedHourlyBotHour == spec.hour) &&
+            (spec.isClassicSeries ? (loadedClassicPair != nil || idleImage == nil) : (loadedHourlyBotImage != nil))
+        if !alreadyLoaded {
+            activeHourlyHour = spec.hour
+            loadedHourlyBotHour = spec.hour
+            activeWeatherSkin = spec.auraSkin
+            // Release previous style bitmaps immediately before loading the new one
+            loadedHourlyBotImage = nil
+            loadedClassicPair = nil
+            if let classicSkin = spec.classicSkin, let idle = idleImage, let alert = alertImage {
+                loadedClassicPair = WeatherSkinRenderer.renderSingleSkin(classicSkin, idleBase: idle, alertBase: alert)
+            } else {
+                loadedHourlyBotImage = HourlyBotCatalog.loadSprite(for: spec.hour)
             }
+            objectWillChange.send()
+        }
+        if announce, (userInitiated || proactiveFrequency != .quiet) {
+            let prefix = HourlyBotMode(rawValue: hourlyBotModeRaw) == .auto ? "🎲 随机换装" : "🎭 已锁定"
+            showChatBubble("\(prefix)：\(spec.emoji) \(spec.name)（\(spec.styleLabel)）", duration: 3.8)
         }
     }
 
     public func startMonitoring() {
         performScan()
+        schedulePollTimer(interval: 1.5)
+    }
+
+    private func schedulePollTimer(interval: TimeInterval) {
+        if pollTimer != nil && abs(pollTimerInterval - interval) < 0.05 { return }
         pollTimer?.invalidate()
-        let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
+        pollTimerInterval = interval
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.performScan()
             }
         }
+        timer.tolerance = interval * 0.2
         RunLoop.main.add(timer, forMode: .common)
         pollTimer = timer
     }
 
+    public var isSnoozed: Bool {
+        guard let until = snoozedUntil else { return false }
+        return until > Date()
+    }
+
+    public func snoozeAlerts(minutes: Int) {
+        if minutes <= 0 {
+            snoozedUntil = nil
+            showChatBubble("🔔 已恢复提醒监听", duration: 3.5)
+        } else {
+            snoozedUntil = Date().addingTimeInterval(TimeInterval(minutes * 60))
+            refreshDisplayMood()
+            showChatBubble("🔕 已暂停提醒 \(minutes) 分钟，到期自动恢复", duration: 4.0)
+        }
+    }
+
+    public func dismissCurrentAlert() {
+        if case .waitingAuth(_, _, _, let convId) = liveMood {
+            dismissedAlertIds.insert(convId)
+        }
+        demoWorkItem?.cancel()
+        demoMoodOverride = nil
+        refreshDisplayMood()
+        showChatBubble("👌 已忽略当前提醒，有新卡点再叫你", duration: 3.5)
+    }
+
+    public var hasVisibleBubble: Bool {
+        switch displayMood {
+        case .waitingAuth:
+            return true
+        case .completed:
+            return showCompletedBubble
+        case .working:
+            return chatMessage != nil || showWorkingBubble || isHovering
+        case .idle:
+            return chatMessage != nil || isHovering
+        }
+    }
+
+    /// Returns true only when the point (in bottom-up panel coordinates) hits the robot body or an active speech bubble,
+    /// allowing clicks in transparent padding around the pet to pass through to underlying windows.
+    public func isPointInInteractiveRegion(_ localPoint: NSPoint, panelSize: NSSize) -> Bool {
+        let scale = CGFloat(petScale)
+        let robotW = 176 * scale
+        let robotH = 168 * scale
+        let robotRect = NSRect(
+            x: (panelSize.width - robotW) / 2,
+            y: 0,
+            width: robotW,
+            height: robotH
+        )
+        if robotRect.contains(localPoint) {
+            return true
+        }
+        if hasVisibleBubble {
+            let bubbleW = 224 * scale
+            let bubbleH = 68 * scale
+            let bubbleRect = NSRect(
+                x: (panelSize.width - bubbleW) / 2,
+                y: panelSize.height - bubbleH - 4 * scale,
+                width: bubbleW,
+                height: bubbleH
+            )
+            if bubbleRect.contains(localPoint) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private func registerSleepObservers() {
+        let nc = NSWorkspace.shared.notificationCenter
+        let sleepObs = nc.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.isScreenAsleep = true
+                self?.updateAnimationTimerCadence()
+            }
+        }
+        let wakeObs = nc.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.isScreenAsleep = false
+                self?.updateAnimationTimerCadence()
+                self?.performScan()
+            }
+        }
+        sleepObservers = [sleepObs, wakeObs]
+    }
+
+    private func requestNotificationPermission() {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    private func postSystemNotification(headline: String, title: String) {
+        guard notificationsEnabled else { return }
+        let content = UNMutableNotificationContent()
+        content.title = headline
+        content.body = "对话：\(PetMood.truncate(title, maxChars: 40))"
+        content.sound = nil
+        let req = UNNotificationRequest(identifier: "agypet-alert-\(UUID().uuidString)", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(req) { _ in }
+    }
+
     private func performScan() {
+        guard !isScreenAsleep else { return }
         let mon = monitor
         pollQueue.async { [weak self] in
             let result = mon.scan()
@@ -231,16 +383,25 @@ public final class PetViewModel: ObservableObject {
         self.activeItems = result.activeItems
         self.liveMood = result.mood
 
+        if let until = snoozedUntil, until <= Date() {
+            snoozedUntil = nil
+        }
+
         let currentWaitingIds = Set(result.activeItems.filter { $0.isWaitingAuth }.map { $0.id })
-        let newlyWaiting = currentWaitingIds.subtracting(previousWaitingIds)
+        // Forget dismissed IDs once they are no longer waiting so a future gate alerts normally
+        dismissedAlertIds = dismissedAlertIds.intersection(currentWaitingIds)
+        let newlyWaiting = currentWaitingIds.subtracting(previousWaitingIds).subtracting(dismissedAlertIds)
         previousWaitingIds = currentWaitingIds
 
-        if !newlyWaiting.isEmpty {
+        if !newlyWaiting.isEmpty && !isSnoozed {
             activeTrick = .none
             trickProgress = 0
             chatMessage = nil
             chatWorkItem?.cancel()
             playAlertChime()
+            if case .waitingAuth(let headline, let title, _, _) = result.mood {
+                postSystemNotification(headline: headline, title: title)
+            }
             triggerHop()
         }
 
@@ -266,15 +427,27 @@ public final class PetViewModel: ObservableObject {
         }
 
         refreshDisplayMood()
+        // Adaptive polling: 1.0s while active tasks exist, 2.5s when completely idle
+        schedulePollTimer(interval: result.activeItems.isEmpty ? 2.5 : 1.0)
+        updateAnimationTimerCadence()
     }
 
     private func refreshDisplayMood() {
         if let demo = demoMoodOverride {
             displayMood = demo
-        } else if case .waitingAuth = liveMood {
+        } else if case .waitingAuth(_, _, _, let convId) = liveMood,
+                  !isSnoozed,
+                  !dismissedAlertIds.contains(convId) {
             displayMood = liveMood
         } else if let done = completedMoodOverride, showCompletedBubble {
             displayMood = done
+        } else if case .waitingAuth = liveMood {
+            // Current waiting alert is snoozed or dismissed; downgrade visual mood cleanly
+            if let running = activeItems.first(where: { $0.isRunning }) {
+                displayMood = .working(title: running.title, count: activeItems.count)
+            } else {
+                displayMood = .idle
+            }
         } else {
             displayMood = liveMood
         }
@@ -383,9 +556,18 @@ public final class PetViewModel: ObservableObject {
         case .sendLove: trickDuration = 1.65
         case .peekAround: trickDuration = 1.9
         case .sleepyDoze: trickDuration = 3.2
+        case .rocketLaunch: trickDuration = 1.35
+        case .figureEight: trickDuration = 1.85
+        case .jellySquish: trickDuration = 1.10
+        case .dizzyWobble: trickDuration = 1.55
+        case .bowSalute: trickDuration = 1.25
+        case .tornadoSpin: trickDuration = 1.25
+        case .shyPeek: trickDuration = 1.50
+        case .confettiBurst: trickDuration = 1.35
         case .none: trickDuration = 0.1
         }
         nextTrickCountdown = Double.random(in: proactiveFrequency.stuntIntervalRange)
+        updateAnimationTimerCadence()
     }
 
     public func triggerHop() {
@@ -401,6 +583,10 @@ public final class PetViewModel: ObservableObject {
 
     public func playAlertChime() {
         guard soundEnabled else { return }
+        let now = Date()
+        // Cooldown prevents noisy rapid chimes when multiple subagents pause simultaneously
+        guard now.timeIntervalSince(lastAlertSoundTime) >= 3.0 else { return }
+        lastAlertSoundTime = now
         if let sound = NSSound(named: NSSound.Name("Glass")) {
             sound.stop()
             sound.play()
@@ -410,7 +596,17 @@ public final class PetViewModel: ObservableObject {
     }
 
     public func openAntigravity() {
-        let appURL = URL(fileURLWithPath: "/Applications/Antigravity.app")
+        let fm = FileManager.default
+        let candidateURLs: [URL?] = [
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.antigravity"),
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Antigravity"),
+            URL(fileURLWithPath: "/Applications/Antigravity.app"),
+            URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Applications/Antigravity.app")
+        ]
+        guard let appURL = candidateURLs.compactMap({ $0 }).first(where: { fm.fileExists(atPath: $0.path) }) else {
+            showChatBubble("未找到 Antigravity.app，请确认已安装到 Applications", duration: 4.5)
+            return
+        }
         let cfg = NSWorkspace.OpenConfiguration()
         cfg.activates = true
         NSWorkspace.shared.openApplication(at: appURL, configuration: cfg) { _, _ in }
@@ -430,39 +626,73 @@ public final class PetViewModel: ObservableObject {
     }
 
     private func startAnimationTimer() {
+        updateAnimationTimerCadence()
+    }
+
+    /// Adaptive timer cadence:
+    /// - Screen asleep: stopped completely (0 Hz)
+    /// - Stunt or urgent alert: 24 Hz (smooth flips/flashes)
+    /// - Resting idle/working: 1 Hz countdown tick with zero view redraws -> ~0.2-1% CPU
+    private func updateAnimationTimerCadence() {
+        if isScreenAsleep {
+            animTimer?.invalidate()
+            animTimer = nil
+            animTimerInterval = 0
+            return
+        }
+        let targetInterval: TimeInterval = (activeTrick != .none || displayMood.isWaitingAuth)
+            ? (1.0 / 30.0)
+            : 1.0
+        if animTimer != nil && abs(animTimerInterval - targetInterval) < 0.005 {
+            return
+        }
         animTimer?.invalidate()
-        let dt = 1.0 / 30.0
-        let timer = Timer(timeInterval: dt, repeats: true) { [weak self] _ in
+        animTimerInterval = targetInterval
+        let timer = Timer(timeInterval: targetInterval, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let self = self else { return }
-                let speed = self.displayMood.isWaitingAuth ? 0.16 : 0.072
-                self.floatPhase += speed
-                if self.floatPhase > .pi * 400 {
-                    self.floatPhase = 0
+                guard let self = self, !self.isScreenAsleep else { return }
+                let stepDt = self.animTimerInterval
+                let isHighFps = (self.activeTrick != .none || self.displayMood.isWaitingAuth)
+                if isHighFps {
+                    let speed = self.displayMood.isWaitingAuth ? 0.20 : 0.09
+                    self.floatPhase += speed
+                    if self.floatPhase > .pi * 400 {
+                        self.floatPhase = 0
+                    }
+                }
+
+                // 10-minute random 4-bot rotation piggybacked on existing timer (0 extra timers, 0 resting redraws)
+                if HourlyBotMode(rawValue: self.hourlyBotModeRaw) == .auto {
+                    self.botRotateCountdown -= stepDt
+                    if self.botRotateCountdown <= 0 && !self.displayMood.isWaitingAuth {
+                        self.botRotateCountdown = HourlyBotCatalog.rotationIntervalSeconds
+                        let next = HourlyBotCatalog.randomReadySlot(excluding: self.loadedHourlyBotHour)
+                        self.applyBotSlot(next, announce: true, userInitiated: false)
+                    }
                 }
 
                 if case .idle = self.displayMood {
-                    self.idleDuration += dt
+                    self.idleDuration += stepDt
                 } else {
                     self.idleDuration = 0
                 }
 
                 if self.activeTrick != .none {
-                    self.trickElapsed += dt
+                    self.trickElapsed += stepDt
                     let p = min(1.0, self.trickElapsed / max(0.05, self.trickDuration))
                     self.trickProgress = p
                     if p >= 1.0 {
                         self.activeTrick = .none
                         self.trickProgress = 0
+                        self.updateAnimationTimerCadence()
                     }
                 } else if !self.displayMood.isWaitingAuth {
-                    // Proactive emotional value + matching stunt WITHOUT needing user clicks!
                     if self.proactiveFrequency != .quiet && self.chatMessage == nil {
-                        self.nextCareCountdown -= dt
+                        self.nextCareCountdown -= stepDt
                         if self.nextCareCountdown <= 0 {
                             let isWorking: Bool
                             if case .working = self.displayMood { isWorking = true } else { isWorking = false }
-                            let (trick, msg) = self.presets.nextProactiveAuto(isWorking: isWorking, weatherSkin: self.activeWeatherSkin)
+                            let (trick, msg) = self.presets.nextProactiveAuto(isWorking: isWorking, weatherSkin: nil)
                             self.triggerTrick(trick)
                             self.showChatBubble(msg, duration: 5.2)
                             self.nextCareCountdown = Double.random(in: self.proactiveFrequency.bubbleIntervalRange)
@@ -470,8 +700,7 @@ public final class PetViewModel: ObservableObject {
                         }
                     }
 
-                    // Autonomous frequent playful stunt every 5.5-8.5s (lively default)
-                    self.nextTrickCountdown -= dt
+                    self.nextTrickCountdown -= stepDt
                     if self.nextTrickCountdown <= 0 {
                         var pool: [RobotTrick] = [
                             .backflip, .frontflip, .doubleFlip,
@@ -486,11 +715,17 @@ public final class PetViewModel: ObservableObject {
                 }
             }
         }
+        timer.tolerance = targetInterval * 0.2
         RunLoop.main.add(timer, forMode: .common)
         animTimer = timer
     }
 
     public func shutdown() {
+        let nc = NSWorkspace.shared.notificationCenter
+        for obs in sleepObservers {
+            nc.removeObserver(obs)
+        }
+        sleepObservers.removeAll()
         pollTimer?.invalidate()
         animTimer?.invalidate()
         weatherTimer?.invalidate()

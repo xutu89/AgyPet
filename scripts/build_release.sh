@@ -16,6 +16,7 @@ rm -rf "$APP_BUNDLE" "$DMG_PATH"
 echo "1) Running AntigravityMonitor SQLite tests..."
 swiftc -O -target arm64-apple-macosx14.0 -sdk "$SDK_PATH" -lsqlite3 \
   "$ROOT_DIR"/Sources/Core/*.swift \
+  "$ROOT_DIR/Sources/App/HourlyBotCatalog.swift" \
   "$ROOT_DIR/Tests/main.swift" \
   -o "$BUILD_DIR/run_tests"
 "$BUILD_DIR/run_tests"
@@ -24,7 +25,7 @@ echo "2) Generating .icns icon..."
 swiftc -O -target arm64-apple-macosx14.0 -sdk "$SDK_PATH" \
   "$ROOT_DIR/scripts/generate_icon.swift" \
   -o "$BUILD_DIR/generate_icon"
-"$BUILD_DIR/generate_icon" "$BUILD_DIR/icon_1024.png" "$RESOURCES_DIR/pet_alert.png"
+"$BUILD_DIR/generate_icon" "$BUILD_DIR/icon_1024.png" "$RESOURCES_DIR/hourly_bots/bot_09.png"
 
 ICONSET="$BUILD_DIR/AppIcon.iconset"
 rm -rf "$ICONSET"
@@ -50,6 +51,10 @@ chmod +x "$APP_BUNDLE/Contents/MacOS/AgyPet"
 cp "$BUILD_DIR/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 cp "$RESOURCES_DIR/pet_idle.png" "$APP_BUNDLE/Contents/Resources/pet_idle.png"
 cp "$RESOURCES_DIR/pet_alert.png" "$APP_BUNDLE/Contents/Resources/pet_alert.png"
+if [ -d "$RESOURCES_DIR/hourly_bots" ]; then
+  mkdir -p "$APP_BUNDLE/Contents/Resources/hourly_bots"
+  cp "$RESOURCES_DIR/hourly_bots"/*.png "$APP_BUNDLE/Contents/Resources/hourly_bots/"
+fi
 printf "APPL????" > "$APP_BUNDLE/Contents/PkgInfo"
 
 cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
@@ -102,4 +107,5 @@ echo "7) Audit:"
 file "$APP_BUNDLE/Contents/MacOS/AgyPet"
 du -sh "$APP_BUNDLE"
 ls -lh "$DMG_PATH"
-echo "=== DONE ==="
+rm -rf "$APP_BUNDLE"
+echo "=== DONE (removed loose .app copy to avoid duplicate Spotlight entries) ==="

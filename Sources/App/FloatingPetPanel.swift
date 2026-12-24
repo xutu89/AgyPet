@@ -17,9 +17,18 @@ public final class PetDragHostingView<Content: View>: NSHostingView<Content> {
         true
     }
 
+    public var shouldAcceptHit: ((NSPoint) -> Bool)?
+
     public override func hitTest(_ point: NSPoint) -> NSView? {
         let local = superview != nil ? convert(point, from: superview) : point
-        return bounds.contains(local) ? self : nil
+        guard bounds.contains(local) else { return nil }
+        if let checker = shouldAcceptHit {
+            // Normalize to bottom-up coordinates (y = 0 at bottom) since NSHostingView.isFlipped is true
+            let normalizedY = isFlipped ? (bounds.height - local.y) : local.y
+            let bottomUpPoint = NSPoint(x: local.x, y: normalizedY)
+            return checker(bottomUpPoint) ? self : nil
+        }
+        return self
     }
 
     public override func updateTrackingAreas() {
@@ -60,7 +69,7 @@ public final class PetDragHostingView<Content: View>: NSHostingView<Content> {
         let current = NSEvent.mouseLocation
         let dx = current.x - startMouse.x
         let dy = current.y - startMouse.y
-        if hypot(dx, dy) > 6 {
+        if hypot(dx, dy) > 8 {
             didDrag = true
             win.setFrameOrigin(NSPoint(x: startOrigin.x + dx, y: startOrigin.y + dy))
         }

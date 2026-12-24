@@ -13,6 +13,15 @@ public enum RobotTrick: Equatable, Sendable {
     case cheerTripleHop
     case sendLove
     case sleepyDoze
+    // Extended interactive click animations
+    case rocketLaunch
+    case figureEight
+    case jellySquish
+    case dizzyWobble
+    case bowSalute
+    case tornadoSpin
+    case shyPeek
+    case confettiBurst
 }
 
 public enum ProactiveFrequency: String, CaseIterable, Sendable {
@@ -22,24 +31,24 @@ public enum ProactiveFrequency: String, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .lively: return "高频搭子 · 自动整活 (默认)"
-        case .moderate: return "沉稳僚机 · 每半分钟"
+        case .lively: return "轻量搭子 · 约 5 分钟 (默认)"
+        case .moderate: return "沉稳僚机 · 约 10 分钟"
         case .quiet: return "静默值守 · 仅点击回应"
         }
     }
 
     public var stuntIntervalRange: ClosedRange<Double> {
         switch self {
-        case .lively: return 5.5...8.5
-        case .moderate: return 8.0...12.0
-        case .quiet: return 10.0...15.0
+        case .lively: return 280.0...320.0
+        case .moderate: return 540.0...660.0
+        case .quiet: return 99999.0...99999.0
         }
     }
 
     public var bubbleIntervalRange: ClosedRange<Double> {
         switch self {
-        case .lively: return 13.0...19.0
-        case .moderate: return 32.0...42.0
+        case .lively: return 300.0...360.0
+        case .moderate: return 600.0...720.0
         case .quiet: return 99999.0...99999.0
         }
     }
@@ -205,37 +214,43 @@ public final class PresetLibrary {
         (.sendLove, "😴 实在扛不住困，闭眼趴十分钟效率翻倍")
     ]
 
-    // 6. Click reactions (20 lines) + rapid multi-click combo Easter eggs (6 lines)
+    // 6. Click reactions (24 lines covering 18 distinct animations) + rapid multi-click combo Easter eggs (8 lines)
     private static let clickLines: [(RobotTrick, String)] = [
+        (.rocketLaunch, "🚀 反重力引擎点火！起飞视察一下天花板"),
+        (.jellySquish, "🫧 哎哟好弹！我可是高端硅胶手办质感"),
+        (.figureEight, "🛸 来个 ∞ 字形反重力花式巡航"),
+        (.tornadoSpin, "🌪️ 720° 水平陀螺转，把 Bug 全甩飞"),
+        (.bowSalute, "🫡 优雅鞠躬致敬，老板辛苦了"),
+        (.shyPeek, "🫣 别突然戳我呀，先躲半步探个头"),
+        (.confettiBurst, "🎉 礼花发射！预祝今天代码一遍过"),
+        (.dizzyWobble, "💫 哎呀晃晕了，陀螺仪正在重新找北"),
         (.backflip, "🤸 收到指令，反重力后空翻自检 PASS"),
         (.frontflip, "🌀 360° 战术前空翻，祝今天合并零冲突"),
         (.doubleFlip, "🔥 720° 超频二连翻，气场给你顶满"),
-        (.happyWave, "🫡 僚机在线，随时听候老板调度"),
+        (.happyWave, "👋 僚机在线，随时听候老板调度"),
         (.sendLove, "⚡ 已为你刷新增益：今日零 P0、一次过审"),
         (.happyDance, "🎵 切个轻松 BGM，祝这把构建全绿"),
         (.peekAround, "👀 啥事老哥？是要派新活还是来歇口气"),
         (.patrolGlide, "🛸 绕场滑行致意，后台依旧严防死守"),
-        (.cheerTripleHop, "🎯 状态满分，需要盯弹窗随时包在我身上"),
-        (.spin360, "💫 陀螺仪校准完毕，顺手转掉坏运气"),
-        (.backflip, "🚀 没啥过不去的 Bug，大不了二分法排"),
-        (.sendLove, "🍵 顺手提醒：水杯见底该去续一杯了"),
-        (.happyWave, "😎 放心忙你的，反重力卡住我肯定响铃"),
-        (.frontflip, "🌟 稳住节奏，今天这波交付十拿九稳"),
-        (.happyDance, "🎶 点我提神醒脑，零咖啡因无副作用"),
-        (.sendLove, "⚡ 能量 +1，干完这票早点下班吃顿好的"),
-        (.cheerTripleHop, "😄 收到点击，磁悬浮推进器随时待命"),
-        (.peekAround, "🧐 需要回滚坏心情？已执行 git reset --hard"),
-        (.patrolGlide, "✨ 哨兵状态良好，cpu 占用依旧轻飘飘"),
-        (.spin360, "🥳 转动好运轮盘，祝线上全年稳如磐石")
+        (.cheerTripleHop, "🎯 三连跳应援！卡住弹窗随时叫你"),
+        (.spin360, "💫 360° 丝滑转身，顺手转掉坏运气"),
+        (.rocketLaunch, "⚡ 推进器满功率测试，起飞又稳稳落地"),
+        (.jellySquish, "🍮 戳一下弹三下，解压零成本无副作用"),
+        (.figureEight, "✨ 空中画个无限大，祝你今天灵感无限"),
+        (.confettiBurst, "🥳 能量 +1，干完这票早点下班吃顿好的"),
+        (.bowSalute, "🍵 致敬的同时提醒：水杯见底该续杯了"),
+        (.shyPeek, "🧐 探头确认：需要回滚坏心情吗？")
     ]
 
     private static let comboLines: [(RobotTrick, String)] = [
-        (.doubleFlip, "😵‍💫 手速这么快，以前没少练星际微操吧"),
-        (.cheerTripleHop, "🚨 触发高频压测！QPS 再涨我就要限流了"),
-        (.sendLove, "⚡ 连击达成，隐藏 Buff：今天需求零变更"),
+        (.tornadoSpin, "🌪️ 连点触发超级陀螺！再点我要起飞了"),
+        (.dizzyWobble, "😵‍💫 手速这么快，以前没少练星际微操吧"),
+        (.rocketLaunch, "🚀 触发高频压测！紧急垂直发射避险"),
+        (.confettiBurst, "🎉 连击达成，隐藏 Buff：今天需求零变更"),
         (.doubleFlip, "🔥 涡轮超频模式开启，720° 连翻走起"),
-        (.happyDance, "🤣 别猛戳了老哥，陀螺仪都快干冒烟了"),
-        (.sendLove, "🫡 确认收到，看来你今天心情还不错")
+        (.jellySquish, "🤣 别猛揉了老哥，外壳都要被你按扁啦"),
+        (.figureEight, "🛸 闪避机动开启！∞ 字形走位躲鼠标"),
+        (.cheerTripleHop, "🫡 确认收到，看来你今天心情还不错")
     ]
 
     // 7. Weather-aware wingman lines (25 lines, 5 per skin)
@@ -286,6 +301,7 @@ public final class PresetLibrary {
     private var careDeck: [(RobotTrick, String)] = []
     private var clickDeck: [(RobotTrick, String)] = []
     private var comboDeck: [(RobotTrick, String)] = []
+    private var lastClickTrick: RobotTrick = .none
     private var autoCounter = 0
 
     public init() {}
@@ -335,10 +351,29 @@ public final class PresetLibrary {
     }
 
     public func nextClickReaction(isCombo: Bool) -> (RobotTrick, String) {
+        let source = isCombo ? Self.comboLines : Self.clickLines
+        let result: (RobotTrick, String)
         if isCombo {
-            return draw(from: &comboDeck, source: Self.comboLines)
+            result = drawAvoiding(&comboDeck, source: source, avoid: lastClickTrick)
+        } else {
+            result = drawAvoiding(&clickDeck, source: source, avoid: lastClickTrick)
         }
-        return draw(from: &clickDeck, source: Self.clickLines)
+        lastClickTrick = result.0
+        return result
+    }
+
+    private func drawAvoiding(
+        _ deck: inout [(RobotTrick, String)],
+        source: [(RobotTrick, String)],
+        avoid: RobotTrick
+    ) -> (RobotTrick, String) {
+        if deck.isEmpty {
+            deck = source.shuffled()
+        }
+        if let idx = deck.firstIndex(where: { $0.0 != avoid }) {
+            return deck.remove(at: idx)
+        }
+        return deck.removeFirst()
     }
 
     public func nextGreetButton() -> (RobotTrick, String) {
