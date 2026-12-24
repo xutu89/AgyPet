@@ -6,8 +6,10 @@ BUILD_DIR="$ROOT_DIR/build"
 RELEASE_DIR="$ROOT_DIR/release"
 RESOURCES_DIR="$ROOT_DIR/Resources"
 APP_NAME="反重力桌宠"
+APP_VERSION="1.0.1"
+BUILD_NUMBER="2"
 APP_BUNDLE="$RELEASE_DIR/${APP_NAME}.app"
-DMG_PATH="$RELEASE_DIR/AgyPet-v1.0.0-macOS-arm64.dmg"
+DMG_PATH="$RELEASE_DIR/AgyPet-v${APP_VERSION}-macOS-arm64.dmg"
 SDK_PATH="$(xcrun --show-sdk-path)"
 
 mkdir -p "$BUILD_DIR" "$RELEASE_DIR"
@@ -57,7 +59,7 @@ if [ -d "$RESOURCES_DIR/hourly_bots" ]; then
 fi
 printf "APPL????" > "$APP_BUNDLE/Contents/PkgInfo"
 
-cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
+cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -69,9 +71,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key>
     <string>com.agypet.macos</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>${BUILD_NUMBER}</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>${APP_VERSION}</string>
     <key>CFBundleExecutable</key>
     <string>AgyPet</string>
     <key>CFBundleIconFile</key>

@@ -9,12 +9,12 @@
   <img src="https://img.shields.io/badge/App%20Size-2.7%20MB-0284C7?style=flat-square" alt="2.7 MB App">
   <img src="https://img.shields.io/badge/RAM-~26%20MB-0284C7?style=flat-square" alt="~26 MB RAM">
   <img src="https://img.shields.io/badge/Network-0%20Telemetry%20%2F%20Offline-059669?style=flat-square" alt="0 Network">
-  <img src="https://img.shields.io/badge/Tests-11%2F11%20PASS-2563EB?style=flat-square" alt="11/11 Tests">
+  <img src="https://img.shields.io/badge/Tests-14%2F14%20PASS-2563EB?style=flat-square" alt="14/14 Tests">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-slate?style=flat-square" alt="MIT License"></a>
 </p>
 
 <p>
-  <a href="https://github.com/xutu89/AgyPet/releases/latest"><strong>⬇️ 下载 v1.0.0 安装包 (.dmg)</strong></a> ·
+  <a href="https://github.com/xutu89/AgyPet/releases/latest"><strong>⬇️ 下载 v1.0.1 安装包 (.dmg)</strong></a> ·
   <a href="#-点击动态效果演示">动态演示</a> ·
   <a href="#-8-款造型每-10-分钟随机换装">8 款造型</a> ·
   <a href="#-30-秒上手">快速安装</a> ·
@@ -100,7 +100,7 @@
 
 ## ⚡ 30 秒上手
 
-1. 前往 [Releases](https://github.com/xutu89/AgyPet/releases/latest) 下载 `AgyPet-v1.0.0-macOS-arm64.dmg`（适用 macOS 14+ Apple Silicon）。
+1. 前往 [Releases](https://github.com/xutu89/AgyPet/releases/latest) 下载 `AgyPet-v1.0.1-macOS-arm64.dmg`（适用 macOS 14+ Apple Silicon）。
 2. 将 `反重力桌宠.app` 拖入 **应用程序 (`Applications`)** 并双击启动（常驻桌角与顶部菜单栏 `🤖`，不占 Dock 栏）。
 3. *（若 macOS 首次提示未签名开发者：右键打开或在「系统设置 → 隐私与安全性」点「仍要打开」。）*
 
@@ -120,8 +120,8 @@
 
 ```bash
 git clone https://github.com/xutu89/AgyPet.git && cd AgyPet
-bash scripts/build_release.sh   # 自动跑完 11 项回归测试并产出 .app + .dmg（打包后清理散落 .app）
-open "release/AgyPet-v1.0.0-macOS-arm64.dmg"
+bash scripts/build_release.sh   # 自动跑完 14 项回归测试并产出 .app + .dmg（打包后清理散落 .app）
+open "release/AgyPet-v1.0.1-macOS-arm64.dmg"
 ```
 
 ### 零联网自证
