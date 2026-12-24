@@ -11,6 +11,7 @@ public final class PetViewModel: ObservableObject {
     private let defaults = UserDefaults.standard
     private let pollQueue = DispatchQueue(label: "com.agypet.monitor", qos: .utility)
 
+    @Published public var isAntigravityDetected: Bool = false
     @Published public var displayMood: PetMood = .idle
     @Published public var activeItems: [ConversationStatusItem] = []
     @Published public var soundEnabled: Bool {
@@ -426,9 +427,21 @@ public final class PetViewModel: ObservableObject {
             }
         }
 
+        let detected = monitor.hasDataStore
+        if isAntigravityDetected != detected {
+            isAntigravityDetected = detected
+        }
         refreshDisplayMood()
-        // Adaptive polling: 1.0s while active tasks exist, 2.5s when completely idle
-        schedulePollTimer(interval: result.activeItems.isEmpty ? 2.5 : 1.0)
+        // Adaptive polling: 1.0s while active tasks exist, 2.5s when idle, 15.0s when Antigravity isn't installed
+        let nextInterval: TimeInterval
+        if !result.activeItems.isEmpty {
+            nextInterval = 1.0
+        } else if detected {
+            nextInterval = 2.5
+        } else {
+            nextInterval = 15.0
+        }
+        schedulePollTimer(interval: nextInterval)
         updateAnimationTimerCadence()
     }
 
@@ -595,7 +608,7 @@ public final class PetViewModel: ObservableObject {
         }
     }
 
-    public func openAntigravity() {
+    public func resolveAntigravityAppURL() -> URL? {
         let fm = FileManager.default
         let candidateURLs: [URL?] = [
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.antigravity"),
@@ -603,8 +616,30 @@ public final class PetViewModel: ObservableObject {
             URL(fileURLWithPath: "/Applications/Antigravity.app"),
             URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Applications/Antigravity.app")
         ]
-        guard let appURL = candidateURLs.compactMap({ $0 }).first(where: { fm.fileExists(atPath: $0.path) }) else {
-            showChatBubble("未找到 Antigravity.app，请确认已安装到 Applications", duration: 4.5)
+        return candidateURLs.compactMap({ $0 }).first(where: { fm.fileExists(atPath: $0.path) })
+    }
+
+    public func handleAlertClick() {
+        if case .waitingAuth(_, _, _, let convId) = displayMood, convId == "demo" {
+            demoWorkItem?.cancel()
+            demoMoodOverride = nil
+            refreshDisplayMood()
+            if let appURL = resolveAntigravityAppURL() {
+                let cfg = NSWorkspace.OpenConfiguration()
+                cfg.activates = true
+                NSWorkspace.shared.openApplication(at: appURL, configuration: cfg) { _, _ in }
+            } else {
+                triggerPlayfulTrick()
+                showChatBubble("✨ 演示完毕！未安装 Antigravity 也能陪你摸鱼", duration: 4.0)
+            }
+            return
+        }
+        openAntigravity()
+    }
+
+    public func openAntigravity() {
+        guard let appURL = resolveAntigravityAppURL() else {
+            showChatBubble("未检测到 Antigravity.app，当前为独立陪伴模式", duration: 4.0)
             return
         }
         let cfg = NSWorkspace.OpenConfiguration()

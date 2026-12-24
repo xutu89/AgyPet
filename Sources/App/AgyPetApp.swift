@@ -70,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hosting.onClick = { [weak self] _ in
             guard let self = self else { return }
             if self.viewModel.displayMood.isWaitingAuth {
-                self.viewModel.openAntigravity()
+                self.viewModel.handleAlertClick()
             } else {
                 self.viewModel.triggerPlayfulTrick()
             }
@@ -156,7 +156,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .completed(let title):
             statusTitle = "✓ 刚完成: \(title)"
         case .idle:
-            statusTitle = "🤖 反重力空闲中"
+            statusTitle = viewModel.isAntigravityDetected
+                ? "🤖 反重力空闲中"
+                : "🤖 独立陪伴模式（未检测到 Antigravity）"
         }
         let header = NSMenuItem(title: statusTitle, action: nil, keyEquivalent: "")
         header.isEnabled = false

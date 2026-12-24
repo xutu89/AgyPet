@@ -102,6 +102,10 @@ public final class AntigravityMonitor: @unchecked Sendable {
         self.antigravityDir = antigravityDir
     }
 
+    public var hasDataStore: Bool {
+        FileManager.default.fileExists(atPath: antigravityDir.appendingPathComponent("conversation_summaries.db").path)
+    }
+
     public func scan(now: Date = Date()) -> ScanResult {
         let summaryPath = antigravityDir.appendingPathComponent("conversation_summaries.db").path
         guard FileManager.default.fileExists(atPath: summaryPath) else {
