@@ -79,7 +79,7 @@ private func createStepsTable(dir: URL, id: String) -> String {
     return p
 }
 
-print("=== AgyPet AntigravityMonitor & Weather Tests (10 Cases) ===")
+print("=== AgyPet AntigravityMonitor & Weather Tests (14 Cases) ===")
 
 let baseNow = Date()
 
@@ -161,7 +161,22 @@ do {
           "got \(res.mood)")
 }
 
-// Test 7: Generic stalled webview_browser (>=20s) -> browser approval alert with parent title
+// Test 7: Normal 30s–38s read-only webview_browser script (Pinduoduo reproduction, within 30s OP_TIMEOUT + HUD) -> stays .working (NO false alarm!)
+do {
+    let dir = makeMockDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    insertSummary(dir: dir, id: "root-pdd", title: "拼多多账号全面体检与话术整理", status: "CASCADE_RUN_STATUS_IDLE", notIdle: 1, time: "2026-12-25T06:36:23Z")
+    insertSummary(dir: dir, id: "sub-pdd", title: "", parentId: "root-pdd", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-25T06:49:47Z")
+    let sp = createStepsTable(dir: dir, id: "sub-pdd")
+    insertStepBlob(dbPath: sp, idx: 338, stepType: 132, status: 2, payloadText: "call_338 webview_browser {\"intention\":\"Read category, attributes, and video status on edit pages\"}")
+    setFileMtime(path: sp, date: baseNow.addingTimeInterval(-35))
+    let res = AntigravityMonitor(antigravityDir: dir).scan(now: baseNow)
+    check(res.mood == .working(title: "拼多多账号全面体检与话术整理", count: 1),
+          "7. Normal 35s read-only webview_browser script stays .working without false alarm",
+          "got \(res.mood)")
+}
+
+// Test 7b: Genuinely stalled webview_browser (>=45s, exceeding 30s OP_TIMEOUT + HUD ceiling) -> browser approval alert
 do {
     let dir = makeMockDir()
     defer { try? FileManager.default.removeItem(at: dir) }
@@ -169,10 +184,10 @@ do {
     insertSummary(dir: dir, id: "sub-browser2", title: "", parentId: "root-xy2", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-24T10:15:00Z")
     let sp = createStepsTable(dir: dir, id: "sub-browser2")
     insertStepBlob(dbPath: sp, idx: 12, stepType: 132, status: 2, payloadText: "call_12 webview_browser navigate https://seller.goofish.com")
-    setFileMtime(path: sp, date: baseNow.addingTimeInterval(-25))
+    setFileMtime(path: sp, date: baseNow.addingTimeInterval(-50))
     let res = AntigravityMonitor(antigravityDir: dir).scan(now: baseNow)
     check(res.mood == .waitingAuth(headline: "🌐 浏览器子代理等你放行", title: "闲鱼掘金技巧分享", extraCount: 0, conversationId: "root-xy2"),
-          "7. Stalled generic webview_browser (25s) triggers browser alert with parent title",
+          "7b. Genuinely stalled generic webview_browser (50s) triggers browser alert with parent title",
           "got \(res.mood)")
 }
 
@@ -259,6 +274,43 @@ do {
     check(allReady && HourlyBotCatalog.rotationIntervalSeconds == 600.0 && !repeatedAdjacent && visited.count >= 6,
           "11. 8-style unified random pool (600s, 3 3D + 5 armor) has all sprites ready and 0 consecutive repeats",
           "allReady=\(allReady) classic=\(classicCount) 3d=\(custom3DCount) repeated=\(repeatedAdjacent) visited=\(visited)")
+}
+
+// Test 12: upload_files argument placed after >5KB script body still triggers Submit upload alert at 6s
+do {
+    let dir = makeMockDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    insertSummary(dir: dir, id: "root-up-large", title: "拼多多轮播图上传", status: "CASCADE_RUN_STATUS_IDLE", notIdle: 1, time: "2026-12-25T10:00:00Z")
+    insertSummary(dir: dir, id: "sub-up-large", title: "", parentId: "root-up-large", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-25T10:01:00Z")
+    let sp = createStepsTable(dir: dir, id: "sub-up-large")
+    let longScript = String(repeating: "// inspect carousel dom node\n", count: 220) // >6,000 bytes
+    let payload = "call_214 webview_browser {\"script\":\"\(longScript)\",\"upload_files\":[\"real_rack_square.jpg\"]}"
+    insertStepBlob(dbPath: sp, idx: 214, stepType: 132, status: 2, payloadText: payload)
+    setFileMtime(path: sp, date: baseNow.addingTimeInterval(-6))
+    let res = AntigravityMonitor(antigravityDir: dir).scan(now: baseNow)
+    check(res.mood == .waitingAuth(headline: "📤 等你点 Submit 传文件", title: "拼多多轮播图上传", extraCount: 0, conversationId: "root-up-large"),
+          "12. upload_files past 4KB payload offset still triggers Submit upload alert",
+          "got \(res.mood)")
+}
+
+// Test 13: Post-approval upload execution step (immediately following UPLOAD_NEEDS_PERMISSION approval) stays .working at 25s
+do {
+    let dir = makeMockDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    insertSummary(dir: dir, id: "root-up-approved", title: "抖店详情图上传", status: "CASCADE_RUN_STATUS_IDLE", notIdle: 1, time: "2026-12-25T10:05:00Z")
+    insertSummary(dir: dir, id: "sub-up-approved", title: "", parentId: "root-up-approved", status: "CASCADE_RUN_STATUS_RUNNING", notIdle: 1, time: "2026-12-25T10:06:00Z")
+    let sp = createStepsTable(dir: dir, id: "sub-up-approved")
+    let priorApprovedPayload = "call_406 webview_browser {\"script\":\"await input.setInputFiles(['pro_detail_1.jpg'])\"} "
+        + String(repeating: " ", count: 8000)
+        + "{\"error\":{\"code\":\"UPLOAD_NEEDS_PERMISSION\",\"message\":\"The user approved uploading \\\"pro_detail_1.jpg\\\" to https://fxg.jinritemai.com for the next webview_browser step.\"}}"
+    insertStepBlob(dbPath: sp, idx: 407, stepType: 132, status: 3, payloadText: priorApprovedPayload)
+    insertStepBlob(dbPath: sp, idx: 408, stepType: 15, status: 3, payloadText: "planner follow-up")
+    insertStepBlob(dbPath: sp, idx: 409, stepType: 132, status: 2, payloadText: "call_409 webview_browser {\"script\":\"await input.setInputFiles(['pro_detail_1.jpg'])\"}")
+    setFileMtime(path: sp, date: baseNow.addingTimeInterval(-25))
+    let res = AntigravityMonitor(antigravityDir: dir).scan(now: baseNow)
+    check(res.mood == .working(title: "抖店详情图上传", count: 1),
+          "13. Post-approval upload execution step (25s) stays .working without duplicate Submit alert",
+          "got \(res.mood)")
 }
 
 print("=== Summary: \(passed) passed, \(failed) failed ===")

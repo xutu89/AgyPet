@@ -98,6 +98,22 @@ public final class AntigravityMonitor: @unchecked Sendable {
     public static let waitingStepStatusCode: Int32 = 9
     public static let queuedStepStatusCode: Int32 = 11
 
+    /// Thresholds calibrated against 2,229 real webview_browser steps:
+    /// - Non-interactive Playwright scripts enforce a 30s OP_TIMEOUT (+ up to ~10s HUD/screenshot overhead, max observed 40.0s across 2,117 non-upload steps).
+    /// - Genuine host permission modals hold status=2 indefinitely outside the 30s script timer (>= 45s).
+    public static let browserUploadAlertDelaySeconds: TimeInterval = 4.0
+    public static let browserApprovalAlertDelaySeconds: TimeInterval = 45.0
+
+    private static let uploadMarkers: [Data] = [
+        Data("upload_files".utf8),
+        Data("setInputFiles".utf8),
+        Data("setFiles".utf8),
+        Data("filechooser".utf8),
+        Data("fileChooser".utf8),
+        Data("browser_sandbox/uploads".utf8)
+    ]
+    private static let preApprovedNextStepMarker = Data("for the next webview_browser step".utf8)
+
     public init(antigravityDir: URL = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".gemini/antigravity")) {
         self.antigravityDir = antigravityDir
     }
@@ -344,7 +360,7 @@ public final class AntigravityMonitor: @unchecked Sendable {
                 || ((status == Self.pendingStepStatusCode || status == Self.queuedStepStatusCode) && permLen > 0)
             guard isPotentiallyWaiting else { continue }
 
-            let (toolName, argsSnippet) = extractToolNameAndArgs(stmt: prepared, col: 4, maxBytes: 4096)
+            let (toolName, hasUploadMarker) = inspectStepPayload(stmt: prepared, col: 4)
 
             // Rule A: Explicit WAITING (status=9) or populated permissions blob -> immediate trigger
             if status == Self.waitingStepStatusCode
@@ -375,14 +391,12 @@ public final class AntigravityMonitor: @unchecked Sendable {
                 }
 
                 if toolName == "webview_browser" {
-                    let isUploadCall = argsSnippet.contains("setInputFiles")
-                        || argsSnippet.contains("setFiles")
-                        || argsSnippet.contains("filechooser")
-                        || argsSnippet.contains("browser_sandbox/uploads")
-                    if isUploadCall && stalledSeconds >= 4.0 {
+                    let isUnapprovedUpload = hasUploadMarker
+                        && !wasPreviousBrowserStepPreApproved(db: db, beforeIdx: idx)
+                    if isUnapprovedUpload && stalledSeconds >= Self.browserUploadAlertDelaySeconds {
                         return ("📤 等你点 Submit 传文件", false)
                     }
-                    if stalledSeconds >= 20.0 {
+                    if stalledSeconds >= Self.browserApprovalAlertDelaySeconds {
                         return ("🌐 浏览器子代理等你放行", false)
                     }
                     // Keep rechecking because stalledSeconds advances even when mtime doesn't change
@@ -406,16 +420,52 @@ public final class AntigravityMonitor: @unchecked Sendable {
         }
     }
 
-    private func extractToolNameAndArgs(stmt: OpaquePointer, col: Int32, maxBytes: Int) -> (String, String) {
+    private func wasPreviousBrowserStepPreApproved(db: OpaquePointer, beforeIdx: Int32) -> Bool {
+        let sql = "SELECT step_payload FROM steps WHERE idx < ? AND step_type = 132 ORDER BY idx DESC LIMIT 5;"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let prepared = stmt else {
+            return false
+        }
+        defer { sqlite3_finalize(prepared) }
+
+        sqlite3_bind_int(prepared, 1, beforeIdx)
+        while sqlite3_step(prepared) == SQLITE_ROW {
+            let totalBytes = Int(sqlite3_column_bytes(prepared, 0))
+            guard totalBytes > 0, let rawPtr = sqlite3_column_blob(prepared, 0) else { continue }
+            let toolName = extractToolName(rawPtr: rawPtr, totalBytes: totalBytes)
+            guard toolName == "webview_browser" else { continue }
+            let payloadNoCopy = Data(
+                bytesNoCopy: UnsafeMutableRawPointer(mutating: rawPtr),
+                count: totalBytes,
+                deallocator: .none
+            )
+            return payloadNoCopy.range(of: Self.preApprovedNextStepMarker) != nil
+        }
+        return false
+    }
+
+    private func inspectStepPayload(stmt: OpaquePointer, col: Int32) -> (toolName: String, hasUploadMarker: Bool) {
         let totalBytes = Int(sqlite3_column_bytes(stmt, col))
-        guard totalBytes > 0, let rawPtr = sqlite3_column_blob(stmt, col) else { return ("", "") }
-        let count = min(totalBytes, maxBytes)
+        guard totalBytes > 0, let rawPtr = sqlite3_column_blob(stmt, col) else { return ("", false) }
+        let toolName = extractToolName(rawPtr: rawPtr, totalBytes: totalBytes)
+        guard toolName == "webview_browser" else { return (toolName, false) }
+
+        let payloadNoCopy = Data(
+            bytesNoCopy: UnsafeMutableRawPointer(mutating: rawPtr),
+            count: totalBytes,
+            deallocator: .none
+        )
+        let hasUpload = Self.uploadMarkers.contains { payloadNoCopy.range(of: $0) != nil }
+        return (toolName, hasUpload)
+    }
+
+    private func extractToolName(rawPtr: UnsafeRawPointer, totalBytes: Int) -> String {
+        let searchLimit = min(totalBytes, 256)
         let bytes = rawPtr.assumingMemoryBound(to: UInt8.self)
 
         // Exact protobuf format: "call_<digits>" followed by 0x12 <len> <tool_name> 0x1a <json_args>
         var toolName = ""
         let prefix: [UInt8] = Array("call_".utf8)
-        let searchLimit = min(count, 256)
         if searchLimit > prefix.count + 4 {
             for i in 0..<(searchLimit - prefix.count - 3) {
                 var matched = true
@@ -430,7 +480,7 @@ public final class AntigravityMonitor: @unchecked Sendable {
                     let nameLen = Int(bytes[j + 1])
                     let start = j + 2
                     let end = start + nameLen
-                    if nameLen > 0 && nameLen < 64 && end <= count {
+                    if nameLen > 0 && nameLen < 64 && end <= totalBytes {
                         let slice = (start..<end).map { bytes[$0] }
                         if let name = String(bytes: slice, encoding: .ascii),
                            name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) {
@@ -442,17 +492,15 @@ public final class AntigravityMonitor: @unchecked Sendable {
             }
         }
 
-        // Convert printable ASCII slice for argument inspection
-        var chars: [UInt8] = []
-        chars.reserveCapacity(count)
-        for i in 0..<count {
-            let b = bytes[i]
-            chars.append((b >= 32 && b < 127) ? b : 32)
-        }
-        let printable = String(bytes: chars, encoding: .ascii) ?? ""
-
         // Fallback for synthetic plain-text test blobs like "call_4 ask_question ..."
         if toolName.isEmpty {
+            var chars: [UInt8] = []
+            chars.reserveCapacity(searchLimit)
+            for i in 0..<searchLimit {
+                let b = bytes[i]
+                chars.append((b >= 32 && b < 127) ? b : 32)
+            }
+            let printable = String(bytes: chars, encoding: .ascii) ?? ""
             let tokens = printable.split(whereSeparator: { $0 == " " })
             if let callIdx = tokens.firstIndex(where: { $0.hasPrefix("call_") }),
                callIdx + 1 < tokens.count {
@@ -462,7 +510,7 @@ public final class AntigravityMonitor: @unchecked Sendable {
                 }
             }
         }
-        return (toolName, printable)
+        return toolName
     }
 
     private func writeDates(convId: String) -> (Date?, Date?) {
