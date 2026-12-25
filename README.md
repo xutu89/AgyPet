@@ -16,9 +16,9 @@
 </p>
 
 <p>
-  <a href="https://github.com/xutu89/AgyPet/releases/latest"><strong>⬇️ 下载 v1.0.2 安装包 (.dmg)</strong></a> ·
+  <a href="https://github.com/xutu89/AgyPet/releases/latest"><strong>⬇️ 下载 v1.0.3 安装包 (.dmg)</strong></a> ·
   <a href="#-点击动态效果演示">动态演示</a> ·
-  <a href="#-3-款造型每-10-分钟随机换装">3 款造型</a> ·
+  <a href="#-4-款造型每-10-分钟随机换装">4 款造型</a> ·
   <a href="#-30-秒上手">快速安装</a> ·
   <a href="#-english-summary">English</a>
 </p>
@@ -54,7 +54,7 @@
 | **假完成误报** | — | — | **✅ WAL 只读防丢帧 + 连续 5 秒空闲防抖** |
 | **体积 / 内存** | — | 150–300 MB / 300 MB+ | **✅ `.app` 2.7 MB / 内存 ~26 MB（`.dmg` 2.4 MB）** |
 | **联网与隐私** | — | 常带统计或云资源 | **✅ 100% 纯本地零联网（无后台请求）** |
-| **陪伴感** | 无 | 固定呆板循环 | **✅ 3 款 3D 潮玩造型 10 分钟随机轮换 + 18 套点击动作 + 175 条台词** |
+| **陪伴感** | 无 | 固定呆板循环 | **✅ 4 款造型 10 分钟随机轮换 + 18 套点击动作 + 175 条台词** |
 
 ### 三个硬核亮点
 
@@ -64,10 +64,11 @@
 
 ---
 
-## 🎭 3 款造型（每 10 分钟随机换装）
+## 🎭 4 款造型（每 10 分钟随机换装）
 
-启动时从 **3 款 3D 潮玩造型** 中随机登场，之后每 **10 分钟** 自动随机切换且**必不连庄**；右键菜单 → **`🎭 桌宠造型`** 可随时 `🔀 立即随机换一款` 或手动锁定任意一款：
+启动时从 **4 款造型** 中随机登场，之后每 **10 分钟** 自动随机切换且**必不连庄**；右键菜单 → **`🎭 桌宠造型`** 可随时 `🔀 立即随机换一款` 或手动锁定任意一款：
 
+- `🤖 经典原版`（极地珍珠白）
 - `☀️ 晨光胶囊机`（白瓷暖金 · 同时也是新版浅色 macOS App 图标）
 - `❄️ 薄荷机甲猫`（透壳银铝）
 - `⚡ 夜航悬浮球`（暗钛光环）
@@ -99,17 +100,17 @@
 
 ## ⚡ 30 秒上手
 
-1. 前往 [Releases](https://github.com/xutu89/AgyPet/releases/latest) 下载 `AgyPet-v1.0.2-macOS-arm64.dmg`（适用 macOS 14+ Apple Silicon）。
+1. 前往 [Releases](https://github.com/xutu89/AgyPet/releases/latest) 下载 `AgyPet-v1.0.3-macOS-arm64.dmg`（适用 macOS 14+ Apple Silicon）。
 2. 将 `反重力桌宠.app` 拖入 **应用程序 (`Applications`)** 并双击启动（常驻桌角与顶部菜单栏 `🤖`，不占 Dock 栏）。
 3. *（若 macOS 首次提示未签名开发者：右键打开或在「系统设置 → 隐私与安全性」点「仍要打开」。）*
 
-> **没装 Google Antigravity 也能玩！** 应用会自动进入**独立陪伴模式**（自动降频巡检、更省电），3 款 3D 造型 10 分钟随机换装、18 套点击互动动作、175 条台词、拖拽/多屏记忆与橙灯演示全部照常可用，不报错也不弹窗。
+> **没装 Google Antigravity 也能玩！** 应用会自动进入**独立陪伴模式**（自动降频巡检、更省电），4 款造型 10 分钟随机换装、18 套点击互动动作、175 条台词、拖拽/多屏记忆与橙灯演示全部照常可用，不报错也不弹窗。
 
 ### 交互速览
 
 - **左键单击**：触发随机互动动作 / 刷台词（18 套动作防连庄；连点 3 次触发彩蛋；有橙色提醒时单击**直达 Antigravity**）
 - **左键拖拽**：随意摆放到多显示器任意角落，自动记住屏幕与位置（透明空白区域鼠标直接穿透，不遮挡底层 IDE 操作）
-- **右键 / 菜单栏 `🤖`**：**3 款造型切换 / 立即随机换装**、预览授权提醒、**忽略当前提醒 / 暂停提醒 30 分钟**、切换互动频率（**轻量搭子 约5分钟 / 沉稳僚机 约10分钟 / 静默值守**）、**开机自启动**、可选**系统通知提醒**、调整大小（`0.75x` / `1.0x` / `1.3x`）
+- **右键 / 菜单栏 `🤖`**：**4 款造型切换 / 立即随机换装**、预览授权提醒、**忽略当前提醒 / 暂停提醒 30 分钟**、切换互动频率（**轻量搭子 约5分钟 / 沉稳僚机 约10分钟 / 静默值守**）、**开机自启动**、可选**系统通知提醒**、调整大小（`0.75x` / `1.0x` / `1.3x`）
 
 ---
 
@@ -120,7 +121,7 @@
 ```bash
 git clone https://github.com/xutu89/AgyPet.git && cd AgyPet
 bash scripts/build_release.sh   # 自动跑完 14 项回归测试并产出 .app + .dmg（打包后清理散落 .app）
-open "release/AgyPet-v1.0.2-macOS-arm64.dmg"
+open "release/AgyPet-v1.0.3-macOS-arm64.dmg"
 ```
 
 ### 零联网自证
@@ -137,7 +138,7 @@ lsof -i -a -p "$(pgrep -x AgyPet)"   # 输出为空，0 端口监听 / 0 外联
 
 - **Read-only WAL watcher**: Monitors `~/.gemini/antigravity/` via WAL-safe SQLite (`PRAGMA query_only = ON`) with mtime caching, catching `WAITING` shell gates, `ask_question` prompts, and stalled browser `setInputFiles` / `Submit` uploads—with parent-conversation attribution and a 5-second idle debounce.
 - **100% offline & ultra-low overhead**: Native `arm64` bundle (`2.7 MB`, `~26 MB` RAM, zero network connections), single-instance guard, smart transparent click-through (flipped-coordinate safe), multi-monitor position memory, screen-sleep pause, and `1Hz` zero-redraw resting cadence (30Hz only during active clicks/alerts).
-- **8 unified styles, rotating every 10 minutes**: 3 custom 3D designer-toy robots (Morning Capsule Bot, Mint Mecha Cat, Night Orbit Sphere) + 5 lazily-rendered classic armor skins, paired with crisp static ambient aura badges and 18 non-repeating interactive click animations ([watch demo video](docs/screenshots/click_effects_demo.mp4)).
+- **4 unified styles, rotating every 10 minutes**: Classic Original Pearl Bot + 3 custom 3D designer-toy robots (Morning Capsule Bot, Mint Mecha Cat, Night Orbit Sphere), paired with crisp static ambient aura badges and 18 non-repeating interactive click animations ([watch demo video](docs/screenshots/click_effects_demo.mp4)).
 - **Verified**: `bash scripts/build_release.sh` runs `14/14` isolated SQLite/WAL, weather-mapping, and rotation-pool tests before packaging. MIT licensed.
 
 ---
@@ -149,6 +150,6 @@ lsof -i -a -p "$(pgrep -x AgyPet)"   # 输出为空，0 端口监听 / 0 外联
 - **How does it detect Google Antigravity approval prompts? / 如何检测授权卡点？**
   It reads `~/.gemini/antigravity/` via WAL-safe SQLite (`PRAGMA query_only = ON`) with mtime caching, catching terminal `WAITING` (`status=9`), `ask_question`, and stalled browser `setInputFiles` / `Submit` uploads, with a 5-second idle debounce to avoid false "done" alerts.
 - **Can I use it without Google Antigravity installed? / 没装 Antigravity 能用吗？**
-  Yes. It automatically enters standalone companion mode with lower polling frequency—all 8 styles (10-min random rotation), 18 click animations, and 175 lines still work.
+  Yes. It automatically enters standalone companion mode with lower polling frequency—all 4 styles (10-min random rotation), 18 click animations, and 175 lines still work.
 - **Which macOS versions are supported? / 支持哪些系统？**
   macOS 14+ on Apple Silicon (`arm64`).

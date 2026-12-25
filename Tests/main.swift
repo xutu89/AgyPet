@@ -256,26 +256,27 @@ do {
           "got cold=\(coldClear.skin) windy=\(windyCloudy.skin)")
 }
 
-// Test 11: 3-style 3D bot 10-minute random rotation pool, non-repeating draw & legacy classic fallback to .auto
+// Test 11: 4-style random rotation pool (classic original + 3 3D bots), non-repeating draw & legacy recolor fallback to .auto
 do {
     let specs = HourlyBotCatalog.all
     let ids = specs.map(\.hour)
-    let allReady = ids == [9, 13, 17] && specs.allSatisfy { HourlyBotCatalog.hasSprite(for: $0.hour) }
-    let legacyMigrated = ["classic", "hour_0", "hour_1", "hour_2", "hour_3", "hour_4"].allSatisfy {
+    let allReady = ids == [0, 9, 13, 17] && specs.allSatisfy { HourlyBotCatalog.hasSprite(for: $0.hour) }
+    let classicKept = HourlyBotMode(rawValue: "classic") == .fixed(0) && HourlyBotMode(rawValue: "hour_0") == .fixed(0)
+    let legacyMigrated = ["hour_1", "hour_2", "hour_3", "hour_4"].allSatisfy {
         HourlyBotMode(rawValue: $0) == .auto
     }
     var prev = HourlyBotCatalog.randomReadySlot(excluding: nil)
     var visited: Set<Int> = [prev]
     var repeatedAdjacent = false
-    for _ in 0..<40 {
+    for _ in 0..<50 {
         let next = HourlyBotCatalog.randomReadySlot(excluding: prev)
         if next == prev { repeatedAdjacent = true }
         visited.insert(next)
         prev = next
     }
-    check(allReady && legacyMigrated && HourlyBotCatalog.rotationIntervalSeconds == 600.0 && !repeatedAdjacent && visited.count == 3,
-          "11. 3-style 3D random pool (600s) has all sprites ready, 0 consecutive repeats, and migrates legacy classic modes to .auto",
-          "allReady=\(allReady) legacyMigrated=\(legacyMigrated) repeated=\(repeatedAdjacent) visited=\(visited)")
+    check(allReady && classicKept && legacyMigrated && HourlyBotCatalog.rotationIntervalSeconds == 600.0 && !repeatedAdjacent && visited.count == 4,
+          "11. 4-style random pool (600s, classic + 3 3D) has all sprites ready, 0 consecutive repeats, and migrates removed recolors to .auto",
+          "allReady=\(allReady) classicKept=\(classicKept) legacyMigrated=\(legacyMigrated) repeated=\(repeatedAdjacent) visited=\(visited)")
 }
 
 // Test 12: upload_files argument placed after >5KB script body still triggers Submit upload alert at 6s

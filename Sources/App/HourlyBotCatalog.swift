@@ -29,33 +29,37 @@ public enum HourlyBotMode: Equatable, Sendable {
     }
 
     public init(rawValue: String) {
-        if rawValue.hasPrefix("hour_"),
-           let h = Int(rawValue.dropFirst(5)),
-           HourlyBotCatalog.spec(for: h) != nil {
+        if rawValue == "classic" || rawValue == "hour_0" {
+            self = .fixed(HourlyBotCatalog.classicSlot)
+        } else if rawValue.hasPrefix("hour_"),
+                  let h = Int(rawValue.dropFirst(5)),
+                  HourlyBotCatalog.spec(for: h) != nil {
             self = .fixed(h)
         } else {
-            // Any removed legacy mode ("classic", "hour_0".."hour_4") safely migrates to auto rotation.
+            // Any removed legacy recolor mode ("hour_1".."hour_4") safely migrates to auto rotation.
             self = .auto
         }
     }
 }
 
 public enum HourlyBotCatalog {
-    public static let defaultSlot: Int = 9
-    /// Switch randomly every 10 minutes (600 seconds) across all 3 3D styles.
+    public static let classicSlot: Int = 0
+    public static let defaultSlot: Int = 0
+    /// Switch randomly every 10 minutes (600 seconds) across all 4 styles.
     public static let rotationIntervalSeconds: Double = 600.0
 
     public static let all: [HourlyBotSpec] = [
-        HourlyBotSpec(hour: 9,  emoji: "☀️", name: "晨光胶囊机", styleLabel: "白瓷暖金", auraSkin: .sunny),
-        HourlyBotSpec(hour: 13, emoji: "❄️", name: "薄荷机甲猫", styleLabel: "透壳银铝", auraSkin: .snowy),
-        HourlyBotSpec(hour: 17, emoji: "⚡", name: "夜航悬浮球", styleLabel: "暗钛光环", auraSkin: .stormy)
+        HourlyBotSpec(hour: 0,  emoji: "🤖", name: "经典原版",   styleLabel: "极地珍珠白", auraSkin: .cloudy),
+        HourlyBotSpec(hour: 9,  emoji: "☀️", name: "晨光胶囊机", styleLabel: "白瓷暖金",   auraSkin: .sunny),
+        HourlyBotSpec(hour: 13, emoji: "❄️", name: "薄荷机甲猫", styleLabel: "透壳银铝",   auraSkin: .snowy),
+        HourlyBotSpec(hour: 17, emoji: "⚡", name: "夜航悬浮球", styleLabel: "暗钛光环",   auraSkin: .stormy)
     ]
 
     public static func spec(for hour: Int) -> HourlyBotSpec? {
         all.first(where: { $0.hour == hour })
     }
 
-    /// Picks a random ready style from all 3, excluding `current` so every 10-minute switch visibly changes.
+    /// Picks a random ready style from all 4, excluding `current` so every 10-minute switch visibly changes.
     public static func randomReadySlot(excluding current: Int? = nil) -> Int {
         let ready = all.map(\.hour).filter { hasSprite(for: $0) }
         guard !ready.isEmpty else { return defaultSlot }
@@ -65,6 +69,17 @@ public enum HourlyBotCatalog {
 
     public static func imageURL(for hour: Int) -> URL? {
         guard spec(for: hour) != nil else { return nil }
+        if hour == classicSlot {
+            if let url = Bundle.main.url(forResource: "pet_idle", withExtension: "png"),
+               FileManager.default.fileExists(atPath: url.path) {
+                return url
+            }
+            let devPath = FileManager.default.currentDirectoryPath + "/Resources/pet_idle.png"
+            if FileManager.default.fileExists(atPath: devPath) {
+                return URL(fileURLWithPath: devPath)
+            }
+            return nil
+        }
         let filename = String(format: "bot_%02d", hour)
         if let url = Bundle.main.url(forResource: filename, withExtension: "png", subdirectory: "hourly_bots"),
            FileManager.default.fileExists(atPath: url.path) {
