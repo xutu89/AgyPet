@@ -23,18 +23,7 @@ public struct PetFloatingView: View {
         if case .waitingAuth = viewModel.displayMood {
             return viewModel.urgentAlertSprite
         }
-        if let hourly = viewModel.activeHourlySprite {
-            return hourly
-        }
-        if case .completed = viewModel.displayMood {
-            return viewModel.completedWaveSprite
-        }
-        switch viewModel.activeTrick {
-        case .happyWave, .sendLove, .happyDance, .cheerTripleHop:
-            return viewModel.currentWaveSprite
-        default:
-            return viewModel.currentIdleSprite
-        }
+        return viewModel.activeHourlySprite ?? viewModel.urgentAlertSprite
     }
 
     private var isWorking: Bool {

@@ -65,13 +65,11 @@ public final class PetViewModel: ObservableObject {
             defaults.set(hourlyBotModeRaw, forKey: "hourlyBotMode")
         }
     }
-    @Published public var activeHourlyHour: Int = HourlyBotCatalog.classicSlot
+    @Published public var activeHourlyHour: Int = HourlyBotCatalog.defaultSlot
     private var loadedHourlyBotHour: Int? = nil
     private var loadedHourlyBotImage: NSImage? = nil
-    private var loadedClassicPair: WeatherSkinRenderer.SkinPair? = nil
-    private var lazyCompletedWave: NSImage? = nil
     private var botRotateCountdown: Double = HourlyBotCatalog.rotationIntervalSeconds
-    @Published public var activeWeatherSkin: WeatherSkin = .cloudy
+    @Published public var activeWeatherSkin: WeatherSkin = .sunny
     @Published public var latestWeather: WeatherSnapshot? = nil
     @Published public var isHovering: Bool = false
     @Published public var hopOffset: CGFloat = 0
@@ -80,7 +78,6 @@ public final class PetViewModel: ObservableObject {
     @Published public var trickProgress: Double = 0
     @Published public var chatMessage: String? = nil
 
-    public var idleImage: NSImage?
     public var alertImage: NSImage?
     public var onScaleChanged: ((Double) -> Void)?
 
@@ -88,23 +85,8 @@ public final class PetViewModel: ObservableObject {
         return loadedHourlyBotImage
     }
 
-    public var currentIdleSprite: NSImage? {
-        loadedClassicPair?.idle ?? idleImage
-    }
-
-    public var currentWaveSprite: NSImage? {
-        loadedClassicPair?.wave ?? idleImage
-    }
-
     public var urgentAlertSprite: NSImage? {
-        alertImage ?? idleImage
-    }
-
-    public var completedWaveSprite: NSImage? {
-        if lazyCompletedWave == nil, let alert = alertImage {
-            lazyCompletedWave = WeatherSkinRenderer.renderCompletedWave(alertBase: alert)
-        }
-        return lazyCompletedWave ?? currentWaveSprite
+        alertImage ?? loadedHourlyBotImage
     }
 
     private var liveMood: PetMood = .idle
@@ -151,9 +133,11 @@ public final class PetViewModel: ObservableObject {
         let savedBotMode = defaults.string(forKey: "hourlyBotMode") ?? HourlyBotMode.auto.rawValue
         self.hourlyBotModeRaw = savedBotMode
 
-        self.idleImage = Self.loadBundledImage(named: "pet_idle")
         self.alertImage = Self.loadBundledImage(named: "pet_alert")
         let initialBotMode = HourlyBotMode(rawValue: savedBotMode)
+        if initialBotMode == .auto && savedBotMode != HourlyBotMode.auto.rawValue {
+            self.hourlyBotModeRaw = HourlyBotMode.auto.rawValue
+        }
         switch initialBotMode {
         case .auto:
             self.botRotateCountdown = HourlyBotCatalog.rotationIntervalSeconds
@@ -199,8 +183,8 @@ public final class PetViewModel: ObservableObject {
             applyBotSlot(next, announce: true, userInitiated: true)
         case .fixed(let slot):
             if !HourlyBotCatalog.hasSprite(for: slot) {
-                showChatBubble("该造型资源缺失，暂时回退原版显示", duration: 4.0)
-                applyBotSlot(HourlyBotCatalog.classicSlot, announce: false, userInitiated: true)
+                showChatBubble("该造型资源缺失，已切换默认造型", duration: 4.0)
+                applyBotSlot(HourlyBotCatalog.defaultSlot, announce: false, userInitiated: true)
                 return
             }
             applyBotSlot(slot, announce: true, userInitiated: true)
@@ -220,23 +204,16 @@ public final class PetViewModel: ObservableObject {
         }
     }
 
-    /// Keeps at most 1 active style decoded in memory (either 1 3D PNG or 1 anodized classic pair).
+    /// Keeps at most 1 active 3D bot PNG decoded in memory at a time.
     private func applyBotSlot(_ slot: Int, announce: Bool, userInitiated: Bool) {
         let spec = HourlyBotCatalog.spec(for: slot) ?? HourlyBotCatalog.all.first!
-        let alreadyLoaded = (loadedHourlyBotHour == spec.hour) &&
-            (spec.isClassicSeries ? (loadedClassicPair != nil || idleImage == nil) : (loadedHourlyBotImage != nil))
+        let alreadyLoaded = (loadedHourlyBotHour == spec.hour) && (loadedHourlyBotImage != nil)
         if !alreadyLoaded {
             activeHourlyHour = spec.hour
             loadedHourlyBotHour = spec.hour
             activeWeatherSkin = spec.auraSkin
-            // Release previous style bitmaps immediately before loading the new one
             loadedHourlyBotImage = nil
-            loadedClassicPair = nil
-            if let classicSkin = spec.classicSkin, let idle = idleImage, let alert = alertImage {
-                loadedClassicPair = WeatherSkinRenderer.renderSingleSkin(classicSkin, idleBase: idle, alertBase: alert)
-            } else {
-                loadedHourlyBotImage = HourlyBotCatalog.loadSprite(for: spec.hour)
-            }
+            loadedHourlyBotImage = HourlyBotCatalog.loadSprite(for: spec.hour)
             objectWillChange.send()
         }
         if announce, (userInitiated || proactiveFrequency != .quiet) {

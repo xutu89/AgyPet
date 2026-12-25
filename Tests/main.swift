@@ -256,24 +256,26 @@ do {
           "got cold=\(coldClear.skin) windy=\(windyCloudy.skin)")
 }
 
-// Test 11: 8-style unified 10-minute random rotation pool (3 3D bots + 5 classic armor skins) & non-repeating draw
+// Test 11: 3-style 3D bot 10-minute random rotation pool, non-repeating draw & legacy classic fallback to .auto
 do {
     let specs = HourlyBotCatalog.all
-    let classicCount = specs.filter(\.isClassicSeries).count
-    let custom3DCount = specs.filter { !$0.isClassicSeries }.count
-    let allReady = specs.count == 8 && classicCount == 5 && custom3DCount == 3 && specs.allSatisfy { HourlyBotCatalog.hasSprite(for: $0.hour) }
+    let ids = specs.map(\.hour)
+    let allReady = ids == [9, 13, 17] && specs.allSatisfy { HourlyBotCatalog.hasSprite(for: $0.hour) }
+    let legacyMigrated = ["classic", "hour_0", "hour_1", "hour_2", "hour_3", "hour_4"].allSatisfy {
+        HourlyBotMode(rawValue: $0) == .auto
+    }
     var prev = HourlyBotCatalog.randomReadySlot(excluding: nil)
     var visited: Set<Int> = [prev]
     var repeatedAdjacent = false
-    for _ in 0..<60 {
+    for _ in 0..<40 {
         let next = HourlyBotCatalog.randomReadySlot(excluding: prev)
         if next == prev { repeatedAdjacent = true }
         visited.insert(next)
         prev = next
     }
-    check(allReady && HourlyBotCatalog.rotationIntervalSeconds == 600.0 && !repeatedAdjacent && visited.count >= 6,
-          "11. 8-style unified random pool (600s, 3 3D + 5 armor) has all sprites ready and 0 consecutive repeats",
-          "allReady=\(allReady) classic=\(classicCount) 3d=\(custom3DCount) repeated=\(repeatedAdjacent) visited=\(visited)")
+    check(allReady && legacyMigrated && HourlyBotCatalog.rotationIntervalSeconds == 600.0 && !repeatedAdjacent && visited.count == 3,
+          "11. 3-style 3D random pool (600s) has all sprites ready, 0 consecutive repeats, and migrates legacy classic modes to .auto",
+          "allReady=\(allReady) legacyMigrated=\(legacyMigrated) repeated=\(repeatedAdjacent) visited=\(visited)")
 }
 
 // Test 12: upload_files argument placed after >5KB script body still triggers Submit upload alert at 6s

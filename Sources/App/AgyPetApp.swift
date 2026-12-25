@@ -251,12 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         hourlyMenu.addItem(NSMenuItem.separator())
 
-        var addedClassicSeparator = false
         for spec in HourlyBotCatalog.all {
-            if spec.isClassicSeries && !addedClassicSeparator {
-                hourlyMenu.addItem(NSMenuItem.separator())
-                addedClassicSeparator = true
-            }
             let ready = HourlyBotCatalog.hasSprite(for: spec.hour)
             var title = ready ? spec.menuTitle : "\(spec.menuTitle) · 待补图"
             if currentMode == .auto && viewModel.activeHourlyHour == spec.hour {
